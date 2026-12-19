@@ -8,7 +8,7 @@ This puts a full TV remote on your phone, tablet or computer, inside Home Assist
 - A Now Playing tile with the show, season, episode and a picture. `NOW-PLAYING.md` covers each streaming service.
 - Four colored keys: go back to the last app, next episode, subtitles, and a sleep timer. You can change them.
 - An app drawer.
-- A swipe pad on Google TV screens, under Now Playing: slide to move (hold to keep going), tap to select, with Back and Home buttons under it.
+- A swipe pad on every TV screen, under Now Playing: slide to move (hold to keep going), tap to select, with Back and Home buttons under it.
 - Optional: a YouTube TV guide button, and a row of recently watched shows.
 
 It runs on [Harmonium](https://github.com/skavan/harmonium), a free add-on made by someone else. You install that first.
@@ -35,6 +35,16 @@ Claude reads `CLAUDE.md`, asks about your TVs, and goes one step at a time. You 
 - **Android TVs need network debugging** for the full feature set. It lets devices you approve on your home network control the TV. Only approve your own Home Assistant, and never open that port to the internet.
 - **It was built against Harmonium 0.87.0.** A later Harmonium update could break parts of it.
 - **It is a personal project.** There is no support and no guarantee.
+
+## Updating
+
+New versions are listed on the repository's **Releases** page, and `CHANGELOG.md` says what changed. To update:
+
+1. Download the newest release's zip and unzip it into a new folder. If you cloned the repository with git, run `git pull` instead.
+2. Copy your `kit.config.json` from the old folder into the new one. Your settings are kept; nothing needs to be filled in again.
+3. Open Claude Code in the new folder and say "update the kit". It follows the "Updating to a new version" steps in `CLAUDE.md`.
+
+On GitHub you can click **Watch → Custom → Releases** to get an email when a new version comes out.
 
 ## How to remove it
 

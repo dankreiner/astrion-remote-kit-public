@@ -40,5 +40,6 @@
   "picture": "plain",
   "tabs": [],
   "shortcuts": { "light": "", "cover": "", "music": "", "climate": "" },
-  "appKeys": {}
+  "appKeys": {},
+  "kitVersion": "1.0.0"
 }

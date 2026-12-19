@@ -1053,14 +1053,16 @@
     setInterval(() => { try { attach(); } catch (e) {} }, 1000);
   })();
 
-  // Swipe pad: a touch surface under Now Playing on every Google TV screen, with Back and Home under it.
+  // Swipe pad: a touch surface under Now Playing on every TV screen, with Back and Home under it.
+  // Each screen's own remote and key names come from its settings, so Apple TV gets Apple's keys (Back is Menu).
   // Slide a finger to move (one step per stretch of travel, so a long slide keeps moving), tap to select.
   (function () {
-    // Google TV screens only: their remote takes DPAD_ commands, which can be sent quickly one after another.
     const padFor = () => {
       try {
-        const c = JSON.parse(engine.contentWindow.eval("typeof screenOf === 'function' && typeof S !== 'undefined' ? JSON.stringify((screenOf(S.screen) || {}).context || null) : 'null'"));
-        return c && c.dpad && c.dpad_commands && c.dpad_commands.select === 'DPAD_CENTER' ? c.dpad : null;
+        const sc = JSON.parse(engine.contentWindow.eval("typeof screenOf === 'function' && typeof S !== 'undefined' ? JSON.stringify(screenOf(S.screen) || null) : 'null'"));
+        const c = sc && sc.dpad_passthrough && sc.context, k = c && c.dpad_commands;
+        if (!c || !c.dpad || !k || !['up', 'down', 'left', 'right', 'select', 'back', 'home'].every(n => k[n])) return null;
+        return { remote: c.dpad, keys: k, id: c.dpad + '|' + JSON.stringify(k) };
       } catch (e) { return null; }
     };
     const STEP = 46, TAP = 10;
@@ -1070,13 +1072,14 @@
       if (hass) return hass.callService('remote', 'send_command', { command }, { entity_id: remote }).catch(() => {});
       try { engine.contentWindow.callService('remote', 'send_command', { command }, remote); } catch (e) {}
     }
-    function makePad(doc, remote) {
+    function makePad(doc, p) {
+      const remote = p.remote, keys = p.keys;
       const pad = doc.createElement('div');
-      pad.className = 'bob-swipe'; pad.id = 'bob-swipe'; pad.dataset.remote = remote;
+      pad.className = 'bob-swipe'; pad.id = 'bob-swipe'; pad.dataset.pad = p.id;
       pad.innerHTML = '<span class="bob-swipe-hint">Swipe to move · tap to select</span><span class="bob-swipe-dot"></span>';
       const dot = pad.querySelector('.bob-swipe-dot');
       let sx = 0, sy = 0, ax = 0, ay = 0, moved = false, id = null;
-      // Hold to keep going: after a step, keeping the finger down keeps moving that way until release, like the Google TV app's pad.
+      // Hold to keep going: after a step, keeping the finger down keeps moving that way until release.
       let holdTimer = 0, repeatTimer = 0, holdDir = null, hx = 0, hy = 0;
       const stopRepeat = () => { clearTimeout(holdTimer); clearInterval(repeatTimer); holdTimer = repeatTimer = 0; };
       const show = e => { const r = pad.getBoundingClientRect(); dot.style.transform = `translate(${e.clientX - r.left - 18}px, ${e.clientY - r.top - 18}px)`; };
@@ -1092,30 +1095,37 @@
         if (Math.hypot(e.clientX - sx, e.clientY - sy) > TAP) moved = true;
         const dx = e.clientX - ax, dy = e.clientY - ay;
         const bx = e.clientX - hx, by = e.clientY - hy;
-        const back = { DPAD_RIGHT: bx < -14, DPAD_LEFT: bx > 14, DPAD_DOWN: by < -14, DPAD_UP: by > 14 };
+        const back = { right: bx < -14, left: bx > 14, down: by < -14, up: by > 14 };
         if (repeatTimer && back[holdDir]) { stopRepeat(); holdDir = null; }
         if (Math.max(Math.abs(dx), Math.abs(dy)) < STEP) return;
         const across = Math.abs(dx) >= Math.abs(dy);
-        const cmd = across ? (dx > 0 ? 'DPAD_RIGHT' : 'DPAD_LEFT') : (dy > 0 ? 'DPAD_DOWN' : 'DPAD_UP');
-        send(remote, cmd);
+        const cmd = across ? (dx > 0 ? 'right' : 'left') : (dy > 0 ? 'down' : 'up');
+        send(remote, keys[cmd]);
         tapHaptic(e, 'selection');
         stopRepeat(); holdDir = cmd; hx = e.clientX; hy = e.clientY;
-        if (holdDir) holdTimer = setTimeout(() => { repeatTimer = setInterval(() => { if (id !== null && holdDir) send(remote, holdDir); else stopRepeat(); }, 170); }, 420);
+        // repeats wait for the last press to finish, so a slower box never piles up moves after release
+        let busy = false;
+        holdTimer = setTimeout(() => { repeatTimer = setInterval(() => {
+          if (id === null || !holdDir) return stopRepeat();
+          if (busy) return;
+          busy = true; Promise.resolve(send(remote, keys[holdDir])).finally(() => { busy = false; });
+        }, 170); }, 420);
         if (across) { ax += Math.sign(dx) * STEP; ay = e.clientY; } else { ay += Math.sign(dy) * STEP; ax = e.clientX; }
       });
       const end = e => {
         if (e.pointerId !== id) return;
         id = null; pad.classList.remove('on'); stopRepeat(); holdDir = null;
-        if (e.type === 'pointerup' && !moved) { send(remote, 'DPAD_CENTER'); tapHaptic(e); }
+        if (e.type === 'pointerup' && !moved) { send(remote, keys.select); tapHaptic(e); }
       };
       pad.addEventListener('pointerup', end);
       pad.addEventListener('pointercancel', end);
       return pad;
     }
-    function makeKeys(doc, remote) {
+    function makeKeys(doc, p) {
+      const remote = p.remote;
       const row = doc.createElement('div');
       row.className = 'bob-swipe-keys'; row.id = 'bob-swipe-keys';
-      for (const [label, icon, command] of [['Back', '\u2190', 'BACK'], ['Home', '\u2302', 'HOME']]) {
+      for (const [label, icon, command] of [['Back', '\u2190', p.keys.back], ['Home', '\u2302', p.keys.home]]) {
         const b = doc.createElement('button');
         b.type = 'button'; b.dataset.command = command;
         b.innerHTML = '<span class="bob-key-icon">' + icon + '</span>' + label;
@@ -1126,15 +1136,17 @@
     }
     function place(doc) {
       const grid = doc.getElementById('grid'); if (!grid) return;
-      const remote = padFor();
+      const p = padFor();
       const old = doc.getElementById('bob-swipe'), oldKeys = doc.getElementById('bob-swipe-keys');
-      if (!remote) { old?.remove(); oldKeys?.remove(); return; }
+      if (!p) { old?.remove(); oldKeys?.remove(); return; }
       const after = doc.getElementById('tile_now_playing');
-      if (old && old.dataset.remote === remote && old.nextElementSibling === oldKeys && (after ? old.previousElementSibling === after : old.parentElement === grid)) return;
+      const first = grid.querySelector('.secgrid');
+      if (old && old.dataset.pad === p.id && old.nextElementSibling === oldKeys && (after ? old.previousElementSibling === after : !old.previousElementSibling && old.parentElement === (first || grid))) return;
       old?.remove(); oldKeys?.remove();
-      const pad = makePad(doc, remote);
-      if (after) after.after(pad); else grid.prepend(pad);
-      pad.after(makeKeys(doc, remote));
+      const pad = makePad(doc, p);
+      // no Now Playing tile: top of the first section
+      if (after) after.after(pad); else (first || grid).prepend(pad);
+      pad.after(makeKeys(doc, p));
     }
     function attach() {
       const doc = engine.contentDocument, grid = doc && doc.getElementById('grid');

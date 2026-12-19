@@ -162,6 +162,17 @@ This needs a small app on one Android TV, because other apps cannot read that li
 4. Check with `adb shell content query --uri content://local.astrion.watchnext`. A long line of text with `b64=` is right.
 5. Set `watchNext` to `true`, then repeat steps 4 to 7. The row appears on every Android TV that has `adb`, so install the app on each one.
 
+## Updating to a new version
+
+Use this when they already have the kit installed and ask to update it.
+
+1. Read `CHANGELOG.md` to them: the entries newer than the version they have. Their installed version is in `kit.config.json` under `"kitVersion"` if it is there; otherwise ask, or treat everything as new.
+2. Check that their `kit.config.json` is in this folder. If it is not, ask them to copy it from the old folder. Do not start again from the example.
+3. Compare their `kit.config.json` with `kit.config.example.json`. If the example has new settings, explain each one and ask before adding it.
+4. Build (Step 4), copy the files (Step 5), and add the screens again (Step 6). Keep the `current.json` from Step 6 as the way back.
+5. Update the dashboard address with the new number the build printed (Step 7). Phones load the new version after one swipe-down refresh.
+6. Do the Step 7 checks for one TV at least, then set `"kitVersion"` in `kit.config.json` to the new version.
+
 ## If something is wrong
 
 | Problem | Look at |
