@@ -39,3 +39,7 @@ Claude reads `CLAUDE.md`, asks about your TVs, and goes one step at a time. You 
 ## How to remove it
 
 Claude can do this too. Delete the files listed under "Removing the kit" in `CLAUDE.md`, put back your saved Harmonium settings, and restart Home Assistant.
+
+## License
+
+MIT, in `LICENSE`. Harmonium is not part of this kit and has its own license (GPL-3.0).
