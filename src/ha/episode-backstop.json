@@ -1,0 +1,53 @@
+{
+ "id": "astrion_@@KEY@@_episode_backstop",
+ "alias": "Astrion - @@NAME@@ episode backstop",
+ "description": "When the episode guide can't match an episode name, uses the season and episode from the app's own Continue Watching entry. Waits until the entry is over 2.5 minutes newer than the title, so the previous episode's number is never shown.",
+ "triggers": [
+  {
+   "trigger": "state",
+   "entity_id": "sensor.astrion_@@KEY@@_recently_watched"
+  },
+  {
+   "trigger": "time_pattern",
+   "minutes": "/1"
+  }
+ ],
+ "conditions": [
+  {
+   "condition": "template",
+   "value_template": "{% set n = states['sensor.astrion_@@KEY@@_now_playing'] %}{% set r = states['sensor.astrion_@@KEY@@_recently_watched'] %}{{ n is not none and r is not none and n.state in ['playing','paused'] and n.attributes.app_id | default('') in ['com.wbd.stream','com.disney.disneyplus'] and (n.attributes.raw_series | default('')) != '' and (n.attributes.channel | default('')) == '' and (n.attributes.media_season | default('') | string) == '' and (r.last_updated - n.last_updated).total_seconds() > 150 }}"
+  }
+ ],
+ "actions": [
+  {
+   "variables": {
+    "se": "{% from 'astrion_episode.jinja' import astrion_episode, astrion_hint %}{{ astrion_hint(state_attr('sensor.astrion_@@KEY@@_recently_watched','items'), state_attr('sensor.astrion_@@KEY@@_now_playing','app_id'), state_attr('sensor.astrion_@@KEY@@_now_playing','raw_series')) }}"
+   }
+  },
+  {
+   "condition": "template",
+   "value_template": "{{ '-' in se | string }}"
+  },
+  {
+   "event": "astrion_@@KEY@@_now_playing",
+   "event_data": {
+    "playback": "{{ states('sensor.astrion_@@KEY@@_now_playing') }}",
+    "app_id": "{{ state_attr('sensor.astrion_@@KEY@@_now_playing','app_id') or '' }}",
+    "app_name": "{{ state_attr('sensor.astrion_@@KEY@@_now_playing','app_name') or '' }}",
+    "app_logo": "{{ state_attr('sensor.astrion_@@KEY@@_now_playing','app_logo') or '' }}",
+    "channel": "",
+    "video": "{{ state_attr('sensor.astrion_@@KEY@@_now_playing','video_format') or '' }}",
+    "raw_title": "{{ state_attr('sensor.astrion_@@KEY@@_now_playing','raw_title') or '' }}",
+    "raw_series": "{{ state_attr('sensor.astrion_@@KEY@@_now_playing','raw_series') or '' }}",
+    "title": "{{ state_attr('sensor.astrion_@@KEY@@_now_playing','episode_title') or '' }}",
+    "series": "{{ state_attr('sensor.astrion_@@KEY@@_now_playing','media_series_title') or '' }}",
+    "season": "{{ se.split('-')[0] }}",
+    "episode": "{{ se.split('-')[1] }}",
+    "headline": "{{ state_attr('sensor.astrion_@@KEY@@_now_playing','media_title') or '' }}",
+    "subline": "{{ 'S' ~ se.split('-')[0] ~ ' E' ~ se.split('-')[1] ~ ' · ' ~ (state_attr('sensor.astrion_@@KEY@@_now_playing','episode_title') or '') }}",
+    "image": "{{ state_attr('sensor.astrion_@@KEY@@_now_playing','entity_picture') or '' }}"
+   }
+  }
+ ],
+ "mode": "single"
+}

@@ -1,0 +1,100 @@
+{
+ "id": "astrion_@@KEY@@_recent_refresh",
+ "alias": "Astrion - @@NAME@@ recently watched",
+ "description": "Reads the TV's Watch Next list through the helper app.",
+ "triggers": [
+  {
+   "trigger": "homeassistant",
+   "event": "start"
+  },
+  {
+   "trigger": "time_pattern",
+   "minutes": "/2"
+  },
+  {
+   "trigger": "state",
+   "entity_id": "@@ADB@@",
+   "attribute": "app_id",
+   "for": {
+    "seconds": 5
+   }
+  },
+  {
+   "trigger": "state",
+   "entity_id": "@@ADB@@",
+   "to": [
+    "playing",
+    "paused",
+    "idle"
+   ],
+   "for": {
+    "seconds": 5
+   }
+  }
+ ],
+ "conditions": [
+  {
+   "condition": "template",
+   "value_template": "{{ states('@@ADB@@') not in ['off','unavailable','unknown'] }}"
+  }
+ ],
+ "actions": [
+  {
+   "variables": {
+    "raw": ""
+   }
+  },
+  {
+   "repeat": {
+    "while": [
+     {
+      "condition": "template",
+      "value_template": "{{ repeat.index <= 6 and 'b64=' not in (raw | string) }}"
+     }
+    ],
+    "sequence": [
+     {
+      "action": "androidtv.adb_command",
+      "target": {
+       "entity_id": "@@ADB@@"
+      },
+      "data": {
+       "command": "content query --uri content://local.astrion.watchnext"
+      }
+     },
+     {
+      "variables": {
+       "raw": "{{ state_attr('@@ADB@@','adb_response') | default('', true) }}"
+      }
+     },
+     {
+      "delay": {
+       "milliseconds": 700
+      }
+     }
+    ]
+   }
+  },
+  {
+   "condition": "template",
+   "value_template": "{{ 'b64=' in (raw | string) }}"
+  },
+  {
+   "variables": {
+    "items": "{% set d = (raw | regex_findall('b64=([A-Za-z0-9+/=]+)') | first | default('e30=')) | base64_decode | from_json %}\n{% set apps = {'com.netflix.ninja':'Netflix','com.wbd.stream':'HBO Max','com.disney.disneyplus':'Disney+','com.hulu.livingroomplus':'Hulu','com.cbs.ott':'Paramount+','com.amazon.amazonvideo.livingroom':'Prime Video','com.plexapp.android':'Plex','com.apple.atve.androidtv.appletv':'Apple TV','com.google.android.youtube.tv':'YouTube','com.google.android.youtube.tvunplugged':'YouTube TV','com.peacocktv.peacockandroid':'Peacock','com.google.android.apps.tv.launcherx':'Google TV'} %}\n{% set ns = namespace(o=[], seen=[]) %}\n{% for i in d['items'] | default([]) if i.open and i.title and i.title not in ns.seen %}\n{% set left = (((i.dur | int(0)) - (i.pos | int(0))) / 60000) | round(0) | int %}\n{% set ep = ('S' ~ i.s ~ ' E' ~ i.e) if i.s | string not in ['','0'] and i.e | string not in ['','0'] else '' %}\n{% set sub = [apps.get(i.pkg, 'App'), ep, (left ~ ' min left') if (i.pos | int(0)) > 0 and left > 0 else ''] | select | join(' · ') %}\n{% set ns.seen = ns.seen + [i.title] %}\n{% set ns.o = ns.o + [{'key': i.id, 'title': i.title, 'sub': sub, 'pkg': i.pkg, 'web': i.web | default(''), 'label': (i.title | replace('&','&amp;') | replace('<','&lt;') | replace('>','&gt;')) ~ '<br><span style=font-size:.75em;font-weight:500;opacity:.9>' ~ (sub | replace('&','&amp;') | replace('<','&lt;') | replace('>','&gt;')) ~ '</span>', 'image': (i.art | replace('._FMjpg_','._SX500_FMjpg_') | replace('cbsig.net/q70/','cbsig.net/w500-q70/')) if i.art.startswith('http') else ''}] %}\n{% endfor %}{{ ns.o }}"
+   }
+  },
+  {
+   "condition": "template",
+   "value_template": "{{ items | count > 0 }}"
+  },
+  {
+   "event": "astrion_@@KEY@@_recent",
+   "event_data": {
+    "items": "{{ items }}"
+   }
+  }
+ ],
+ "mode": "single",
+ "max_exceeded": "silent"
+}

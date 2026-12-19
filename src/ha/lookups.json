@@ -1,0 +1,68 @@
+{
+ "astrion_tvmaze_show_episodes": {
+  "url": "https://api.tvmaze.com/singlesearch/shows?q={{ show | urlencode }}&embed=episodes",
+  "method": "get",
+  "timeout": 10
+ },
+ "astrion_tvmaze_show": {
+  "url": "https://api.tvmaze.com/singlesearch/shows?q={{ show | urlencode }}",
+  "method": "get",
+  "timeout": 10
+ },
+ "astrion_tvmaze_images": {
+  "url": "https://api.tvmaze.com/shows/{{ id }}/images",
+  "method": "get",
+  "timeout": 10
+ },
+ "astrion_itunes_search": {
+  "url": "https://itunes.apple.com/search?term={{ term | urlencode }}&media={{ media }}&limit=5&country=US",
+  "method": "get",
+  "timeout": 10
+ },
+ "astrion_espn_scoreboard": {
+  "url": "https://site.api.espn.com/apis/site/v2/sports/{{ path }}/scoreboard?{{ query | default('') }}",
+  "method": "get",
+  "timeout": 10
+ },
+ "astrion_audiodb_artist": {
+  "url": "https://www.theaudiodb.com/api/v1/json/123/search.php?s={{ artist | urlencode }}",
+  "method": "get",
+  "timeout": 10
+ },
+ "astrion_imdb_suggest": {
+  "url": "https://v3.sg.media-imdb.com/suggestion/x/{{ q | lower | urlencode }}.json",
+  "method": "get",
+  "timeout": 10,
+  "headers": {
+   "User-Agent": "Mozilla/5.0"
+  }
+ },
+ "astrion_justwatch_search": {
+  "url": "https://apis.justwatch.com/graphql",
+  "method": "post",
+  "timeout": 10,
+  "content_type": "application/json",
+  "headers": {
+   "User-Agent": "Mozilla/5.0"
+  },
+  "payload": "{\"query\":\"query($q:String!){popularTitles(country:US,first:5,filter:{searchQuery:$q}){edges{node{objectType content(country:US,language:\\\"en\\\"){title originalReleaseYear backdrops{backdropUrl} posterUrl}}}}}\",\"variables\":{\"q\":{{ q | tojson }}}}"
+ },
+ "astrion_youtube_search": {
+  "url": "https://www.youtube.com/results?search_query={{ q | urlencode }}",
+  "method": "get",
+  "timeout": 10,
+  "headers": {
+   "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0 Safari/537.36",
+   "Accept-Language": "en-US,en;q=0.9"
+  }
+ },
+ "astrion_apple_tv_page": {
+  "url": "https://tv.apple.com/us/{{ kind }}/{{ id }}",
+  "method": "get",
+  "timeout": 10,
+  "headers": {
+   "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0 Safari/537.36",
+   "Accept-Language": "en-US,en;q=0.9"
+  }
+ }
+}

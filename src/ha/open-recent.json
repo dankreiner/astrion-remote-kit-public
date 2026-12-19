@@ -1,0 +1,29 @@
+{
+ "astrion_@@KEY@@_open_recent": {
+  "alias": "Astrion - @@NAME@@ open recently watched",
+  "icon": "mdi:history",
+  "mode": "restart",
+  "description": "Opens one Watch Next item by its number, through the Watch Next helper app.",
+  "fields": {
+   "key": {
+    "description": "Watch Next row id",
+    "example": "18"
+   }
+  },
+  "sequence": [
+   {
+    "condition": "template",
+    "value_template": "{{ key | int(0) > 0 }}"
+   },
+   {
+    "action": "androidtv.adb_command",
+    "target": {
+     "entity_id": "@@ADB@@"
+    },
+    "data": {
+     "command": "input keyevent KEYCODE_WAKEUP; am start -n local.astrion.watchnext/.OpenActivity --el id {{ key | int }}"
+    }
+   }
+  ]
+ }
+}

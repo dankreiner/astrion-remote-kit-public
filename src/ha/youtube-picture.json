@@ -1,0 +1,78 @@
+{
+ "id": "astrion_@@KEY@@_youtube_picture",
+ "alias": "Astrion - @@NAME@@ YouTube picture",
+ "description": "YouTube shares a video's title and channel but no picture. Find the video on YouTube's public search and put its full-size thumbnail on Now Playing.",
+ "triggers": [
+  {
+   "trigger": "state",
+   "entity_id": "sensor.astrion_@@KEY@@_now_playing",
+   "attribute": "raw_title"
+  },
+  {
+   "trigger": "state",
+   "entity_id": "sensor.astrion_@@KEY@@_now_playing",
+   "attribute": "app_id",
+   "to": "com.google.android.youtube.tv"
+  },
+  {
+   "trigger": "state",
+   "entity_id": "sensor.astrion_@@KEY@@_now_playing",
+   "attribute": "entity_picture"
+  }
+ ],
+ "conditions": [
+  {
+   "condition": "template",
+   "value_template": "{{ state_attr('sensor.astrion_@@KEY@@_now_playing','app_id') == 'com.google.android.youtube.tv' and (state_attr('sensor.astrion_@@KEY@@_now_playing','raw_title') or '') != '' and 'i.ytimg.com/vi/' not in (state_attr('sensor.astrion_@@KEY@@_now_playing','entity_picture') or '') }}"
+  }
+ ],
+ "actions": [
+  {
+   "delay": "00:00:03"
+  },
+  {
+   "variables": {
+    "cur": "sensor.astrion_@@KEY@@_now_playing",
+    "t0": "{{ state_attr('sensor.astrion_@@KEY@@_now_playing','raw_title') }}"
+   }
+  },
+  {
+   "action": "rest_command.astrion_youtube_search",
+   "data": {
+    "q": "{{ (t0 ~ ' ' ~ (state_attr(cur,'raw_series') or '')) | trim }}"
+   },
+   "response_variable": "yt",
+   "continue_on_error": true
+  },
+  {
+   "variables": {
+    "vid": "{% set c = yt.content if yt is defined and yt.status == 200 and yt.content is string else '' %}{% set rows = c | regex_findall('\"videoRenderer\":\\\\{\"videoId\":\"([A-Za-z0-9_-]{11})\".{0,3000}?\"title\":\\\\{\"runs\":\\\\[\\\\{\"text\":\"([^\"]*)\".{0,4000}?\"ownerText\":\\\\{\"runs\":\\\\[\\\\{\"text\":\"([^\"]*)\"') %}{% set nt = t0 | lower | regex_replace('[^a-z0-9]', '') %}{% set nc = (state_attr(cur,'raw_series') or '') | lower | regex_replace('[^a-z0-9]', '') %}{% set ns = namespace(both='', ch='', ti='') %}{% for r in rows %}{% set rt = r[1] | lower | regex_replace('[^a-z0-9]', '') %}{% set rc = r[2] | lower | regex_replace('[^a-z0-9]', '') %}{% if rt == nt and rc == nc and not ns.both %}{% set ns.both = r[0] %}{% endif %}{% if nc and rc == nc and not ns.ch %}{% set ns.ch = r[0] %}{% endif %}{% if rt == nt and not ns.ti %}{% set ns.ti = r[0] %}{% endif %}{% endfor %}{{ ns.both or (ns.ti if not nc else (ns.ch if ns.ch and not ns.ti else (ns.ti if not ns.ch else ns.ch))) }}"
+   }
+  },
+  {
+   "condition": "template",
+   "value_template": "{{ vid != '' and state_attr(cur,'raw_title') == t0 and state_attr(cur,'app_id') == 'com.google.android.youtube.tv' }}"
+  },
+  {
+   "event": "astrion_@@KEY@@_now_playing",
+   "event_data": {
+    "playback": "{{ states(cur) }}",
+    "app_id": "{{ state_attr(cur,'app_id') }}",
+    "app_name": "{{ state_attr(cur,'app_name') or '' }}",
+    "app_logo": "{{ state_attr(cur,'app_logo') or '' }}",
+    "channel": "{{ state_attr(cur,'channel') or '' }}",
+    "video": "{{ state_attr(cur,'video_format') or '' }}",
+    "raw_title": "{{ state_attr(cur,'raw_title') or '' }}",
+    "raw_series": "{{ state_attr(cur,'raw_series') or '' }}",
+    "title": "{{ state_attr(cur,'episode_title') or '' }}",
+    "series": "{{ state_attr(cur,'media_series_title') or '' }}",
+    "season": "{{ state_attr(cur,'media_season') or '' }}",
+    "episode": "{{ state_attr(cur,'media_episode') or '' }}",
+    "headline": "{{ state_attr(cur,'media_title') or '' }}",
+    "subline": "{{ state_attr(cur,'media_artist') or '' }}",
+    "image": "https://i.ytimg.com/vi/{{ vid }}/maxresdefault.jpg"
+   }
+  }
+ ],
+ "mode": "restart"
+}

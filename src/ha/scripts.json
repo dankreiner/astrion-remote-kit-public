@@ -1,0 +1,195 @@
+{
+ "astrion_@@KEY@@_scrub": {
+  "alias": "Astrion - @@NAME@@ scrub",
+  "description": "One press of Rewind/Fast-forward keeps stepping left/right until Play (or another key) stops it. Safety stop after about 3 minutes.",
+  "icon": "mdi:fast-forward",
+  "mode": "restart",
+  "fields": {
+   "direction": {
+    "name": "Direction",
+    "required": true,
+    "selector": {
+     "select": {
+      "options": [
+       "rewind",
+       "forward"
+      ]
+     }
+    }
+   }
+  },
+  "sequence": [
+   {
+    "repeat": {
+     "count": 600,
+     "sequence": [
+      {
+       "action": "remote.send_command",
+       "target": {
+        "entity_id": "@@REMOTE@@"
+       },
+       "data": {
+        "command": "{{ 'DPAD_LEFT' if direction == 'rewind' else 'DPAD_RIGHT' }}"
+       }
+      },
+      {
+       "delay": {
+        "milliseconds": 300
+       }
+      }
+     ]
+    }
+   }
+  ]
+ },
+ "astrion_@@KEY@@_play_pause": {
+  "alias": "Astrion - @@NAME@@ play/pause",
+  "description": "If a scrub is running: stop it, land it, then Play so it resumes in one tap. Otherwise a normal Play/Pause.",
+  "icon": "mdi:play-pause",
+  "mode": "single",
+  "sequence": [
+   {
+    "if": [
+     {
+      "condition": "state",
+      "entity_id": "script.astrion_@@KEY@@_scrub",
+      "state": "on"
+     }
+    ],
+    "then": [
+     {
+      "action": "script.turn_off",
+      "target": {
+       "entity_id": "script.astrion_@@KEY@@_scrub"
+      }
+     },
+     {
+      "delay": {
+       "milliseconds": 350
+      }
+     },
+     {
+      "action": "remote.send_command",
+      "target": {
+       "entity_id": "@@REMOTE@@"
+      },
+      "data": {
+       "command": "MEDIA_PLAY_PAUSE"
+      }
+     },
+     {
+      "delay": {
+       "milliseconds": 900
+      }
+     },
+     {
+      "action": "remote.send_command",
+      "target": {
+       "entity_id": "@@REMOTE@@"
+      },
+      "data": {
+       "command": "MEDIA_PLAY"
+      }
+     }
+    ],
+    "else": [
+     {
+      "action": "remote.send_command",
+      "target": {
+       "entity_id": "@@REMOTE@@"
+      },
+      "data": {
+       "command": "MEDIA_PLAY_PAUSE"
+      }
+     }
+    ]
+   }
+  ]
+ },
+ "astrion_@@KEY@@_tap": {
+  "alias": "Astrion - @@NAME@@ Now Playing tap",
+  "description": "Tap on the Now Playing tile: pause if playing; if paused on Spotify, open Spotify and resume; otherwise Play.",
+  "mode": "single",
+  "icon": "mdi:play-pause",
+  "sequence": [
+   {
+    "choose": [
+     {
+      "conditions": [
+       {
+        "condition": "state",
+        "entity_id": "sensor.astrion_@@KEY@@_now_playing",
+        "state": "playing"
+       }
+      ],
+      "sequence": [
+       {
+        "action": "remote.send_command",
+        "target": {
+         "entity_id": "@@REMOTE@@"
+        },
+        "data": {
+         "command": "MEDIA_PAUSE"
+        }
+       }
+      ]
+     },
+     {
+      "conditions": [
+       {
+        "condition": "template",
+        "value_template": "{{ state_attr('sensor.astrion_@@KEY@@_now_playing','app_id') == 'com.spotify.tv.android' }}"
+       }
+      ],
+      "sequence": [
+       {
+        "if": [
+         {
+          "condition": "template",
+          "value_template": "{{ state_attr('@@PLAYER@@','app_id') != 'com.spotify.tv.android' }}"
+         }
+        ],
+        "then": [
+         {
+          "action": "androidtv.adb_command",
+          "target": {
+           "entity_id": "@@ADB@@"
+          },
+          "data": {
+           "command": "monkey -p com.spotify.tv.android -c android.intent.category.LEANBACK_LAUNCHER 1"
+          }
+         },
+         {
+          "delay": {
+           "seconds": 4
+          }
+         }
+        ]
+       },
+       {
+        "action": "remote.send_command",
+        "target": {
+         "entity_id": "@@REMOTE@@"
+        },
+        "data": {
+         "command": "MEDIA_PLAY"
+        }
+       }
+      ]
+     }
+    ],
+    "default": [
+     {
+      "action": "remote.send_command",
+      "target": {
+       "entity_id": "@@REMOTE@@"
+      },
+      "data": {
+       "command": "MEDIA_PLAY"
+      }
+     }
+    ]
+   }
+  ]
+ }
+}

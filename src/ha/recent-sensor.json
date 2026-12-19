@@ -1,0 +1,19 @@
+{
+ "triggers": [
+  {
+   "trigger": "event",
+   "event_type": "astrion_@@KEY@@_recent"
+  }
+ ],
+ "sensor": [
+  {
+   "name": "Astrion @@KEY@@ recently watched",
+   "unique_id": "astrion_@@KEY@@_recently_watched",
+   "icon": "mdi:history",
+   "state": "{{ trigger.event.data['items'] | count }}",
+   "attributes": {
+    "items": "{{ trigger.event.data['items'] }}"
+   }
+  }
+ ]
+}

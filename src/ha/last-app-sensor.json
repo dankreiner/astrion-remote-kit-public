@@ -1,0 +1,21 @@
+{
+ "triggers": [
+  {
+   "trigger": "state",
+   "entity_id": "@@PLAYER@@",
+   "attribute": "app_id"
+  }
+ ],
+ "sensor": [
+  {
+   "name": "Astrion @@KEY@@ last app",
+   "unique_id": "astrion_@@KEY@@_last_app",
+   "icon": "mdi:swap-horizontal",
+   "state": "{% set n = trigger.to_state.attributes.app_id | default('', true) if trigger.to_state else '' %}{% set skip = n == '' or n is search('launcher|screensaver|dream|backdrop|HeadBoard|TVHomeSharing|tvsettings|android\\\\.tv\\\\.settings|IdleScreen', ignorecase=True) %}{% set c = (this.attributes.current | default('', true) if this is defined and this.attributes is defined else '') %}{{ ((this.attributes.previous | default('', true) if this is defined and this.attributes is defined else '') if skip or n == c else c) or 'none' }}",
+   "attributes": {
+    "current": "{% set n = trigger.to_state.attributes.app_id | default('', true) if trigger.to_state else '' %}{% set skip = n == '' or n is search('launcher|screensaver|dream|backdrop|HeadBoard|TVHomeSharing|tvsettings|android\\\\.tv\\\\.settings|IdleScreen', ignorecase=True) %}{% set c = (this.attributes.current | default('', true) if this is defined and this.attributes is defined else '') %}{{ c if skip else n }}",
+    "previous": "{% set n = trigger.to_state.attributes.app_id | default('', true) if trigger.to_state else '' %}{% set skip = n == '' or n is search('launcher|screensaver|dream|backdrop|HeadBoard|TVHomeSharing|tvsettings|android\\\\.tv\\\\.settings|IdleScreen', ignorecase=True) %}{% set c = (this.attributes.current | default('', true) if this is defined and this.attributes is defined else '') %}{{ (this.attributes.previous | default('', true) if this is defined and this.attributes is defined else '') if skip or n == c else c }}"
+   }
+  }
+ ]
+}

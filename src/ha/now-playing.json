@@ -1,0 +1,772 @@
+{
+ "id": "astrion_@@KEY@@_now_playing",
+ "alias": "Astrion - @@NAME@@ now playing",
+ "description": "Reads what is playing over ADB, looks up the show, season, episode and picture, and feeds sensor.astrion_@@KEY@@_now_playing.",
+ "triggers": [
+  {
+   "trigger": "state",
+   "entity_id": "@@PLAYER@@",
+   "attribute": "app_id"
+  },
+  {
+   "trigger": "state",
+   "entity_id": "@@PLAYER@@"
+  },
+  {
+   "trigger": "time_pattern",
+   "seconds": "/5"
+  }
+ ],
+ "conditions": [
+  {
+   "condition": "not",
+   "conditions": [
+    {
+     "condition": "state",
+     "entity_id": "@@PLAYER@@",
+     "state": [
+      "off",
+      "unavailable"
+     ]
+    }
+   ]
+  }
+ ],
+ "actions": [
+  {
+   "action": "androidtv.adb_command",
+   "target": {
+    "entity_id": "@@ADB@@"
+   },
+   "data": {
+    "command": "dumpsys media_session | grep -E 'package=|active=|  state=PlaybackState|metadata:' | sed -e 's/{state=3,/{state=PLAYING(3),/' -e 's/{state=2,/{state=PAUSED(2),/' -e 's/{state=6,/{state=BUFFERING(6),/' -e 's/{state=8,/{state=BUFFERING(8),/'; echo VIDEO=; dumpsys media.resource_manager | sed -e 's/OMX.dolby.vision/c2.dolby-vision.video/' -e 's/OMX.MTK.VIDEO.DECODER/c2.mtk.video.decoder/' | grep -o -E 'Name: c2[^ ]*(video|decoder)[^ ]*' | grep -v -E 'audio|aac|raw|ac3|eac3|dts|mp3' | head -3; dumpsys media.metrics | grep -o -E 'hdr-format=[0-9]+' | tail -1{% if is_state_attr('@@PLAYER@@','app_id','@@ATVAPP@@') %}; echo ATV=; logcat -d --pid=$(pidof @@ATVAPP@@ | cut -d' ' -f1) | grep -o 'mediaIdentifier=[^&]*' | tail -1{% endif %}"
+   }
+  },
+  {
+   "variables": {
+    "fg": "{{ state_attr('@@PLAYER@@', 'app_id') or '' }}",
+    "rawv": "{{ ((state_attr('@@ADB@@', 'adb_response') or '').split('VIDEO=')[1] | default('')).split('ATV=')[0] }}",
+    "video": "{{ 'Dolby Vision' if 'dolby-vision' in rawv else 'HDR10+' if 'hdr-format=4' in rawv else 'HDR10' if ('hdr-format=2' in rawv or 'hdr-format=3' in rawv) and 'Name: c2' in rawv else 'HLG' if 'hdr-format=1' in rawv and 'Name: c2' in rawv else '' }}",
+    "raw": "{{ (state_attr('@@ADB@@', 'adb_response') or '').split('VIDEO=')[0] }}",
+    "best": "{% set ns = namespace(pkg='', st='idle', d='', score=-1) %} {% for b in raw.split('package=')[1:] %}\n  {% set pkg = (b.split('\\n') | first | trim) %}\n  {% set st = 'playing' if 'state=PLAYING' in b else 'paused' if 'state=PAUSED' in b else 'buffering' if 'state=BUFFERING' in b else 'idle' %}\n  {% set d = (b.split('description=')[1].split('\\n')[0] | trim) if 'description=' in b else '' %}\n  {% set sc = (4 if pkg == fg else 0) + (2 if st == 'playing' else 1 if st != 'idle' else 0) + (1 if 'active=true' in b else 0) %}\n  {% if (d or pkg == fg) and st != 'idle' and (pkg == fg or st == 'playing') and sc > ns.score %}{% set ns.pkg, ns.st, ns.d, ns.score = pkg, st, d, sc %}{% endif %}\n{% endfor %} {{ {'pkg': ns.pkg or fg, 'st': ns.st, 'd': ns.d} | tojson }}",
+    "parts": "{% set p = best.d.split(', ') if best.d else [] %}{{ [p[:-2] | join(', '), p[-2], p[-1]] if p | length > 3 and p[-1] == 'null' and best.pkg in ['com.wbd.stream', 'com.disney.disneyplus'] else p }}",
+    "raw_title": "{{ parts[0] if parts and parts[0] != 'null' else '' }}",
+    "raw_series": "{% set s = parts[1] if parts | length > 1 and parts[1] != 'null' else '' %}{{ '' if s is search('^([A-Za-z0-9 ]+\\\\+? ?)?(movies?|films?)$', ignorecase=True) else s }}",
+    "app_id": "{{ best.pkg }}",
+    "channels": [
+     "aande",
+     "abc",
+     "abcnewslive",
+     "accnetwork",
+     "adultswim",
+     "amc",
+     "animalplanet",
+     "aspire",
+     "ballysports",
+     "bbcamerica",
+     "beinsports",
+     "bet",
+     "bether",
+     "bigtennetwork",
+     "bloomberg",
+     "bloombergtelevision",
+     "boomerang",
+     "bounce",
+     "bravo",
+     "cartoonnetwork",
+     "cbs",
+     "cbsnews",
+     "cbssportsgolazo",
+     "cbssportsnetwork",
+     "charge",
+     "cheddar",
+     "cinemax",
+     "cleotv",
+     "cmt",
+     "cnbc",
+     "cnn",
+     "comedycentral",
+     "comet",
+     "cookingchannel",
+     "courttv",
+     "cozitv",
+     "crimeplusinvestigation",
+     "cw",
+     "dabl",
+     "destinationamerica",
+     "discovery",
+     "discoverychannel",
+     "discoveryfamily",
+     "discoverylife",
+     "disneychannel",
+     "disneyjunior",
+     "disneyxd",
+     "e",
+     "eentertainment",
+     "epix",
+     "espn",
+     "espn2",
+     "espndeportes",
+     "espnews",
+     "espnu",
+     "foodnetwork",
+     "fox",
+     "foxbusiness",
+     "foxbusinessnetwork",
+     "foxdeportes",
+     "foxnews",
+     "foxnewschannel",
+     "foxsoccerplus",
+     "foxsports1",
+     "foxsports2",
+     "foxweather",
+     "freeform",
+     "fs1",
+     "fs2",
+     "fuse",
+     "fx",
+     "fxm",
+     "fxx",
+     "fyi",
+     "galavision",
+     "gameshownetwork",
+     "golfchannel",
+     "greatamericanfamily",
+     "grit",
+     "hallmark",
+     "hallmarkchannel",
+     "hallmarkfamily",
+     "hallmarkmoviesandmysteries",
+     "hallmarkmoviesnow",
+     "hbo",
+     "hbocomedy",
+     "hbofamily",
+     "hbolatino",
+     "hgtv",
+     "history",
+     "historychannel",
+     "hln",
+     "ifc",
+     "insp",
+     "investigationdiscovery",
+     "ion",
+     "laff",
+     "lifetime",
+     "lifetimemovienetwork",
+     "lifetimemovies",
+     "lmn",
+     "logo",
+     "longhornnetwork",
+     "marqueesportsnetwork",
+     "masn",
+     "mgmplus",
+     "militaryhistory",
+     "mlbnetwork",
+     "motortrend",
+     "msnbc",
+     "mtv",
+     "mtv2",
+     "mynetworktv",
+     "natgeo",
+     "natgeowild",
+     "nationalgeographic",
+     "nationalgeographicchannel",
+     "nbatv",
+     "nbc",
+     "nbcnewsnow",
+     "nbcsports",
+     "nbcsportschicago",
+     "nesn",
+     "newsmax",
+     "nflnetwork",
+     "nhlnetwork",
+     "nick",
+     "nickatnite",
+     "nickelodeon",
+     "nickjr",
+     "nicktoons",
+     "olympicchannel",
+     "outdoorchannel",
+     "ovation",
+     "own",
+     "oxygen",
+     "pac12network",
+     "paramount",
+     "paramountnetwork",
+     "pbs",
+     "poptv",
+     "reelz",
+     "revolt",
+     "science",
+     "secnetwork",
+     "showtime",
+     "shudder",
+     "smithsonianchannel",
+     "sonymoviechannel",
+     "spectrumsportsnet",
+     "sportsmanchannel",
+     "sportsnetny",
+     "stadium",
+     "starttv",
+     "starz",
+     "starzencore",
+     "sundancetv",
+     "syfy",
+     "tastemade",
+     "tbs",
+     "tcm",
+     "teennick",
+     "telemundo",
+     "tennischannel",
+     "thecw",
+     "theweatherchannel",
+     "tlc",
+     "tnt",
+     "travelchannel",
+     "trutv",
+     "turnerclassicmovies",
+     "tvland",
+     "unimas",
+     "universalkids",
+     "universo",
+     "univision",
+     "uptv",
+     "usa",
+     "usanetwork",
+     "vh1",
+     "vice",
+     "weatherchannel",
+     "wetv",
+     "wgnamerica",
+     "willow",
+     "yesnetwork"
+    ],
+    "n_title": "{{ raw_title | lower | replace('&', 'and') | replace('+', 'plus') | regex_replace('[^a-z0-9]', '') }}",
+    "n_series": "{{ raw_series | lower | replace('&', 'and') | replace('+', 'plus') | regex_replace('[^a-z0-9]', '') }}",
+    "channel": "{{ raw_series if ((app_id == 'com.google.android.youtube.tvunplugged' and raw_series != '' and raw_series | length <= 14 and ' at ' not in (raw_series | lower) and ':' not in raw_series) or (n_series in channels or (n_series | regex_replace('[0-9]+$', '')) in channels)) else raw_title if n_title in channels else '' }}",
+    "program": "{{ raw_title if (app_id == 'com.google.android.youtube.tvunplugged' or ((n_series in channels or (n_series | regex_replace('[0-9]+$', '')) in channels))) else raw_series if n_title in channels else '' }}",
+    "show_q": "{{ program or raw_series }}",
+    "sub": "{{ channel if channel else (raw_series if program == raw_title and program else raw_title) }}",
+    "apps": "{{ {'com.wbd.stream': ['HBO Max', 'hbomax'], 'com.netflix.ninja': ['Netflix', 'netflix'],\n    'com.google.android.youtube.tv': ['YouTube', 'youtube'], 'com.google.android.youtube.tvunplugged': ['YouTube TV', 'youtubetv'],\n    'com.hulu.livingroomplus': ['Hulu', 'hulu'], 'com.amazon.amazonvideo.livingroom': ['Prime Video', 'primevideo'],\n    'com.spotify.tv.android': ['Spotify', 'spotify'], 'com.peacocktv.peacockandroid': ['Peacock', 'peacock'],\n    'com.disney.disneyplus': ['Disney+', 'disneyplus'], 'com.cbs.ott': ['Paramount+', 'paramountplus'], '@@ATVAPP@@': ['Apple TV', ''],\n    'com.google.android.apps.tv.launcherx': ['Google TV', ''], 'com.oumi.utility.media.hub': ['VidHub', ''], 'com.plexapp.android': ['Plex', ''] } | tojson }}",
+    "app_name": "{{ apps[app_id][0] if app_id in apps else (app_id.split('.') | last | title if app_id else 'Google TV') }}",
+    "app_logo": "",
+    "playback": "{{ best.st if (raw_title or best.st != 'idle') else ('on' if app_id else 'idle') }}",
+    "music": "{{ app_id in ['com.spotify.tv.android', 'com.google.android.youtube.tv', 'com.google.android.youtube.tvmusic', 'com.pandora.android.atv', 'com.amazon.music.tv'] }}",
+    "cast_ent": "{% if music %}{% set ns = namespace(m=none) %}{% if raw_title %}{% for s in states.media_player %}{% set t = s.attributes.media_title | default('') | string %}{% if ns.m is none and t and (t == raw_title or t.startswith(raw_title ~ ',') or t.startswith(raw_title ~ ' ') ) and (s.attributes.entity_picture or '') is match('https?://') %}{% set ns.m = s.entity_id %}{% endif %}{% endfor %}{% endif %}{{ ns.m or '' }}{% endif %}",
+    "cast_title": "{{ state_attr(cast_ent, 'media_title') if cast_ent else '' }}",
+    "cast_artist": "{{ (state_attr(cast_ent, 'media_artist') or '') if cast_ent else '' }}",
+    "cast_pic": "{{ (state_attr(cast_ent, 'entity_picture') or '') | replace('ab67616d00001e02', 'ab67616d0000b273') if cast_ent else '' }}",
+    "cur": "sensor.astrion_@@KEY@@_now_playing",
+    "changed": "{{ raw_title != (state_attr(cur, 'raw_title') or '') or raw_series != (state_attr(cur, 'raw_series') or '')\n   or app_id != (state_attr(cur, 'app_id') or '') or playback != states(cur) or video != (state_attr(cur, 'video_format') or '')\n   or (music and cast_pic != '' and cast_pic not in (state_attr(cur, 'entity_picture') or '')) }}",
+    "same_show": "{{ raw_title == (state_attr(cur, 'raw_title') or '') and raw_series == (state_attr(cur, 'raw_series') or '') and app_id == (state_attr(cur, 'app_id') or '') }}"
+   }
+  },
+  {
+   "if": [
+    {
+     "condition": "template",
+     "value_template": "{{ fg == '@@ATVAPP@@' }}"
+    }
+   ],
+   "then": [
+    {
+     "variables": {
+      "at_state": "{% set b = (raw.split('package=@@ATVAPP@@')[1] if 'package=@@ATVAPP@@' in raw else '') %}{% set b = b.split('package=')[0] %}{% if 'state=PLAYING' in b %}playing{% elif 'state=PAUSED' in b %}paused{% elif 'state=BUFFERING' in b %}buffering{% else %}on{% endif %}",
+      "at_mid": "{% set r = (state_attr('@@ADB@@', 'adb_response') or '') %}{{ r.split('ATV=')[1] | default('') | trim if 'ATV=' in r else '' }}",
+      "at_id": "{% set m = at_mid | regex_findall('cid%3D(umc\\\\.cmc\\\\.[a-z0-9]+)') %}{{ m[-1] if m else '' }}",
+      "at_kind": "{% set m = at_mid | regex_findall('%3Ae%3D([a-z]+)') %}{{ m[-1] if m else '' }}",
+      "at_new": "{{ (state_attr(cur,'app_id') or '') != '@@ATVAPP@@' }}"
+     }
+    },
+    {
+     "if": [
+      {
+       "condition": "template",
+       "value_template": "{{ at_new }}"
+      }
+     ],
+     "then": [
+      {
+       "event": "astrion_@@KEY@@_now_playing",
+       "event_data": {
+        "playback": "{{ at_state }}",
+        "app_id": "@@ATVAPP@@",
+        "app_name": "Apple TV",
+        "app_logo": "",
+        "channel": "",
+        "video": "{{ video }}",
+        "raw_title": "",
+        "raw_series": "",
+        "title": "",
+        "series": "",
+        "season": "",
+        "episode": "",
+        "headline": "Apple TV",
+        "subline": "",
+        "image": ""
+       }
+      }
+     ]
+    },
+    {
+     "if": [
+      {
+       "condition": "template",
+       "value_template": "{{ at_id != '' and at_kind in ['movie','episode'] and at_id != (state_attr(cur,'raw_title') or '') }}"
+      }
+     ],
+     "then": [
+      {
+       "action": "rest_command.astrion_apple_tv_page",
+       "data": {
+        "kind": "{{ at_kind }}",
+        "id": "{{ at_id }}"
+       },
+       "response_variable": "ap",
+       "continue_on_error": true
+      },
+      {
+       "variables": {
+        "ap_t": "{% set c = ap.content if ap is defined and ap.status == 200 and ap.content is string else '' %}{% set t = c | regex_findall('<meta property=\"og:title\" content=\"([^\"]*)\"') %}{{ ((t[0] if t else '') | replace('&amp;', '&') | replace('&#39;', \"'\") | replace('&#x27;', \"'\") | replace('&quot;', '\"')) | regex_replace('^Watch ', '') | regex_replace(' - Apple.{1,2}TV$', '') | trim }}",
+        "ap_img": "{% set c = ap.content if ap is defined and ap.status == 200 and ap.content is string else '' %}{% set i = c | regex_findall('<meta property=\"og:image\" content=\"([^\"]*)\"') %}{{ i[0] if i else '' }}"
+       }
+      },
+      {
+       "variables": {
+        "ap_ep": "{% set m = ap_t | regex_findall('^(.*) - (.*) \\\\(Season (\\\\d+), Episode (\\\\d+)\\\\)$') %}{{ m[0] | list if m else [] }}"
+       }
+      },
+      {
+       "condition": "template",
+       "value_template": "{{ ap_t != '' }}"
+      },
+      {
+       "event": "astrion_@@KEY@@_now_playing",
+       "event_data": {
+        "playback": "{{ at_state if at_state != 'on' else 'playing' }}",
+        "app_id": "@@ATVAPP@@",
+        "app_name": "Apple TV",
+        "app_logo": "",
+        "channel": "",
+        "video": "{{ video }}",
+        "raw_title": "{{ at_id }}",
+        "raw_series": "",
+        "title": "{{ ap_ep[0] if ap_ep else '' }}",
+        "series": "{{ ap_ep[1] if ap_ep else '' }}",
+        "season": "{{ ap_ep[2] if ap_ep else '' }}",
+        "episode": "{{ ap_ep[3] if ap_ep else '' }}",
+        "headline": "{{ ap_ep[1] if ap_ep else ap_t }}",
+        "subline": "{{ ('S' ~ ap_ep[2] ~ ' E' ~ ap_ep[3] ~ ' · ' ~ ap_ep[0]) if ap_ep else '' }}",
+        "image": "{{ ap_img }}"
+       }
+      },
+      {
+       "stop": "Apple TV title"
+      }
+     ]
+    },
+    {
+     "if": [
+      {
+       "condition": "template",
+       "value_template": "{{ not at_new and ((at_state != states(cur) and at_state != 'on') or (video != '' and video != (state_attr(cur,'video_format') or ''))) }}"
+      }
+     ],
+     "then": [
+      {
+       "event": "astrion_@@KEY@@_now_playing",
+       "event_data": {
+        "playback": "{{ at_state if at_state != 'on' else states(cur) }}",
+        "app_id": "@@ATVAPP@@",
+        "app_name": "Apple TV",
+        "app_logo": "",
+        "channel": "",
+        "video": "{{ video or (state_attr(cur,'video_format') or '') }}",
+        "raw_title": "{{ state_attr(cur,'raw_title') or '' }}",
+        "raw_series": "",
+        "title": "{{ state_attr(cur,'episode_title') or '' }}",
+        "series": "{{ state_attr(cur,'media_series_title') or '' }}",
+        "season": "{{ state_attr(cur,'media_season') or '' }}",
+        "episode": "{{ state_attr(cur,'media_episode') or '' }}",
+        "headline": "{{ state_attr(cur,'media_title') or 'Apple TV' }}",
+        "subline": "{{ state_attr(cur,'media_artist') or '' }}",
+        "image": "{{ state_attr(cur,'entity_picture') or '' }}"
+       }
+      }
+     ]
+    },
+    {
+     "stop": "Apple TV handled"
+    }
+   ]
+  },
+  {
+   "condition": "template",
+   "value_template": "{{ changed }}"
+  },
+  {
+   "if": [
+    {
+     "condition": "template",
+     "value_template": "{{ not same_show and not music and raw_title != '' and raw_series == '' and channel == '' and program == '' }}"
+    }
+   ],
+   "then": [
+    {
+     "event": "astrion_@@KEY@@_now_playing",
+     "event_data": {
+      "playback": "{{ playback }}",
+      "app_id": "{{ app_id }}",
+      "app_name": "{{ app_name }}",
+      "app_logo": "{{ app_logo }}",
+      "channel": "",
+      "video": "{{ video }}",
+      "raw_title": "{{ raw_title }}",
+      "raw_series": "",
+      "title": "{{ raw_title }}",
+      "series": "",
+      "season": "",
+      "episode": "",
+      "headline": "{{ raw_title }}",
+      "subline": "",
+      "image": ""
+     }
+    },
+    {
+     "action": "rest_command.astrion_justwatch_search",
+     "data": {
+      "q": "{{ raw_title }}"
+     },
+     "response_variable": "jw",
+     "continue_on_error": true
+    },
+    {
+     "action": "rest_command.astrion_imdb_suggest",
+     "data": {
+      "q": "{{ raw_title }}"
+     },
+     "response_variable": "mv",
+     "continue_on_error": true
+    },
+    {
+     "variables": {
+      "jw_img": "{% set q = (raw_title | lower | regex_replace('[^a-z0-9]', '')) %}{% set ns = namespace(u='', f='') %}{% if jw is defined and jw.status == 200 and jw.content is mapping %}{% for e in (jw.content.data.popularTitles.edges if jw.content.data is defined and jw.content.data.popularTitles is defined else []) %}{% set n = e.node %}{% set c = n.content %}{% set nm = ((c.title | default('')) | lower | regex_replace('[^a-z0-9]', '')) %}{% set bd = (c.backdrops | default([]) | first | default({})).backdropUrl | default('') %}{% if bd and q and nm == q %}{% if not ns.u and n.objectType == 'MOVIE' %}{% set ns.u = bd %}{% elif not ns.f %}{% set ns.f = bd %}{% endif %}{% endif %}{% endfor %}{% endif %}{% set u = ns.u or ns.f %}{{ ('https://images.justwatch.com' ~ u | replace('{profile}', 's1440') | replace('{format}', 'jpg')) if u else '' }}",
+      "sp_img": "{% set q = (raw_title | lower | regex_replace('[^a-z0-9]', '')) %}{% set ns = namespace(u='') %}{% if mv is defined and mv.status == 200 and mv.content is mapping %}{% for x in mv.content.d | default([]) %}{% if not ns.u and (x.qid | default('')) == 'tvSpecial' and ((x.l | default('')) | lower | regex_replace('[^a-z0-9]', '')) == q and x.i is defined and x.i.imageUrl is defined %}{% set hh = (1000 * (x.i.height | default(1500) | float) / (x.i.width | default(1000) | float)) | int %}{% set y = [0, [(hh * 0.12) | int, hh - 470] | min] | max %}{% set ns.u = x.i.imageUrl | replace('._V1_.', '._V1_UX1000_CR0,' ~ y ~ ',1000,470_.') %}{% endif %}{% endfor %}{% endif %}{{ ns.u }}",
+      "mv_img": "{% if sp_img %}{{ sp_img }}{% else %}{% set p %}{% set q = (raw_title | lower | regex_replace('[^a-z0-9]', '')) %}{% set ns = namespace(u='', f='') %}{% if mv is defined and mv.status == 200 and mv.content is mapping %}{% for x in mv.content.d | default([]) %}{% set nm = ((x.l | default('')) | lower | regex_replace('[^a-z0-9]', '')) %}{% set img = (x.i.imageUrl if x.i is defined and x.i.imageUrl is defined else '') %}{% if img and (x.qid | default('')) in ['movie', 'tvMovie', 'tvSeries', 'tvMiniSeries', 'tvSpecial', 'video'] %}{% if not ns.u and nm == q %}{% set ns.u = img %}{% endif %}{% if not ns.f and q and (q in nm or nm in q) %}{% set ns.f = img %}{% endif %}{% endif %}{% endfor %}{% endif %}{% set u = ns.u or ns.f %}{{ u | replace('._V1_.', '._V1_UX800_.') }}{% endset %}{{ jw_img or (p | trim) }}{% endif %}"
+     }
+    },
+    {
+     "if": [
+      {
+       "condition": "template",
+       "value_template": "{{ mv_img | trim != '' }}"
+      }
+     ],
+     "then": [
+      {
+       "event": "astrion_@@KEY@@_now_playing",
+       "event_data": {
+        "playback": "{{ playback }}",
+        "app_id": "{{ app_id }}",
+        "app_name": "{{ app_name }}",
+        "app_logo": "{{ app_logo }}",
+        "channel": "",
+        "video": "{{ video }}",
+        "raw_title": "{{ raw_title }}",
+        "raw_series": "",
+        "title": "{{ raw_title }}",
+        "series": "",
+        "season": "",
+        "episode": "",
+        "headline": "{{ raw_title }}",
+        "subline": "",
+        "image": "{{ mv_img | trim }}"
+       }
+      }
+     ]
+    },
+    {
+     "stop": "Movie handled"
+    }
+   ]
+  },
+  {
+   "if": [
+    {
+     "condition": "template",
+     "value_template": "{{ same_show }}"
+    }
+   ],
+   "then": [
+    {
+     "event": "astrion_@@KEY@@_now_playing",
+     "event_data": {
+      "playback": "{{ playback }}",
+      "app_id": "{{ app_id }}",
+      "app_name": "{{ app_name }}",
+      "app_logo": "{{ app_logo }}",
+      "channel": "{{ channel }}",
+      "video": "{{ video }}",
+      "raw_title": "{{ raw_title }}",
+      "raw_series": "{{ raw_series }}",
+      "title": "{{ '' if app_id == 'com.netflix.ninja' and playback not in ['playing', 'paused'] else (state_attr(cur, 'episode_title')) }}",
+      "series": "{{ '' if app_id == 'com.netflix.ninja' and playback not in ['playing', 'paused'] else (state_attr(cur, 'media_series_title')) }}",
+      "season": "{{ '' if app_id == 'com.netflix.ninja' and playback not in ['playing', 'paused'] else (state_attr(cur, 'media_season')) }}",
+      "episode": "{{ '' if app_id == 'com.netflix.ninja' and playback not in ['playing', 'paused'] else (state_attr(cur, 'media_episode')) }}",
+      "headline": "{{ '' if app_id == 'com.netflix.ninja' and playback not in ['playing', 'paused'] else (state_attr(cur, 'media_title')) }}",
+      "subline": "{{ '' if app_id == 'com.netflix.ninja' and playback not in ['playing', 'paused'] else (state_attr(cur, 'media_artist')) }}",
+      "image": "{% set old = '' if app_id == 'com.netflix.ninja' and playback not in ['playing', 'paused'] else (state_attr(cur, 'entity_picture') or '') %}{% if music and cast_pic %}{% set frag = ('#' ~ old.split('#', 1)[1]) if '#' in old else '' %}{{ cast_pic ~ frag }}{% else %}{{ old }}{% endif %}"
+     }
+    }
+   ],
+   "else": [
+    {
+     "if": [
+      {
+       "condition": "template",
+       "value_template": "{{ (raw_series != '' or channel != '' or program != '') and not music }}"
+      }
+     ],
+     "then": [
+      {
+       "event": "astrion_@@KEY@@_now_playing",
+       "event_data": {
+        "playback": "{{ playback }}",
+        "app_id": "{{ app_id }}",
+        "app_name": "{{ app_name }}",
+        "app_logo": "{{ app_logo }}",
+        "channel": "{{ channel }}",
+        "video": "{{ video }}",
+        "raw_title": "{{ raw_title }}",
+        "raw_series": "{{ raw_series }}",
+        "title": "{{ raw_title }}",
+        "series": "{{ program if channel else raw_series }}",
+        "season": "",
+        "episode": "",
+        "headline": "{{ show_q }}",
+        "subline": "{{ sub }}",
+        "image": ""
+       }
+      },
+      {
+       "action": "rest_command.astrion_tvmaze_show_episodes",
+       "data": {
+        "show": "{{ program if channel else raw_series }}"
+       },
+       "response_variable": "tv",
+       "continue_on_error": true
+      },
+      {
+       "action": "rest_command.astrion_itunes_search",
+       "data": {
+        "term": "{{ program if channel else raw_series }}",
+        "media": "tvShow"
+       },
+       "response_variable": "it1",
+       "continue_on_error": true
+      },
+      {
+       "action": "rest_command.astrion_itunes_search",
+       "data": {
+        "term": "{{ program if channel else raw_series }}",
+        "media": "movie"
+       },
+       "response_variable": "it2",
+       "continue_on_error": true
+      },
+      {
+       "action": "rest_command.astrion_tvmaze_show",
+       "data": {
+        "show": "{{ show_q.split(':')[0].split(' - ')[0] | trim }}"
+       },
+       "response_variable": "ts",
+       "continue_on_error": true
+      },
+      {
+       "action": "rest_command.astrion_espn_scoreboard",
+       "data": {
+        "path": "{{ 'football/nfl' if ((raw_title ~ ' ' ~ raw_series) is search(' at | vs\\\\.? ', ignorecase=True)) else 'none/none' }}",
+        "query": ""
+       },
+       "response_variable": "es0",
+       "continue_on_error": true
+      },
+      {
+       "action": "rest_command.astrion_espn_scoreboard",
+       "data": {
+        "path": "{{ 'football/college-football' if ((raw_title ~ ' ' ~ raw_series) is search(' at | vs\\\\.? ', ignorecase=True)) else 'none/none' }}",
+        "query": "groups=80"
+       },
+       "response_variable": "es1",
+       "continue_on_error": true
+      },
+      {
+       "action": "rest_command.astrion_espn_scoreboard",
+       "data": {
+        "path": "{{ 'basketball/nba' if ((raw_title ~ ' ' ~ raw_series) is search(' at | vs\\\\.? ', ignorecase=True)) else 'none/none' }}",
+        "query": ""
+       },
+       "response_variable": "es2",
+       "continue_on_error": true
+      },
+      {
+       "action": "rest_command.astrion_espn_scoreboard",
+       "data": {
+        "path": "{{ 'basketball/mens-college-basketball' if ((raw_title ~ ' ' ~ raw_series) is search(' at | vs\\\\.? ', ignorecase=True)) else 'none/none' }}",
+        "query": "groups=50"
+       },
+       "response_variable": "es3",
+       "continue_on_error": true
+      },
+      {
+       "action": "rest_command.astrion_espn_scoreboard",
+       "data": {
+        "path": "{{ 'basketball/womens-college-basketball' if ((raw_title ~ ' ' ~ raw_series) is search(' at | vs\\\\.? ', ignorecase=True)) else 'none/none' }}",
+        "query": "groups=50"
+       },
+       "response_variable": "es4",
+       "continue_on_error": true
+      },
+      {
+       "action": "rest_command.astrion_espn_scoreboard",
+       "data": {
+        "path": "{{ 'hockey/nhl' if ((raw_title ~ ' ' ~ raw_series) is search(' at | vs\\\\.? ', ignorecase=True)) else 'none/none' }}",
+        "query": ""
+       },
+       "response_variable": "es5",
+       "continue_on_error": true
+      },
+      {
+       "action": "rest_command.astrion_espn_scoreboard",
+       "data": {
+        "path": "{{ 'baseball/mlb' if ((raw_title ~ ' ' ~ raw_series) is search(' at | vs\\\\.? ', ignorecase=True)) else 'none/none' }}",
+        "query": ""
+       },
+       "response_variable": "es6",
+       "continue_on_error": true
+      },
+      {
+       "action": "rest_command.astrion_espn_scoreboard",
+       "data": {
+        "path": "{{ 'volleyball/womens-college-volleyball' if ((raw_title ~ ' ' ~ raw_series) is search(' at | vs\\\\.? ', ignorecase=True)) else 'none/none' }}",
+        "query": ""
+       },
+       "response_variable": "es7",
+       "continue_on_error": true
+      },
+      {
+       "action": "rest_command.astrion_espn_scoreboard",
+       "data": {
+        "path": "{{ 'soccer/usa.1' if ((raw_title ~ ' ' ~ raw_series) is search(' at | vs\\\\.? ', ignorecase=True)) else 'none/none' }}",
+        "query": ""
+       },
+       "response_variable": "es8",
+       "continue_on_error": true
+      },
+      {
+       "action": "rest_command.astrion_espn_scoreboard",
+       "data": {
+        "path": "{{ 'basketball/wnba' if ((raw_title ~ ' ' ~ raw_series) is search(' at | vs\\\\.? ', ignorecase=True)) else 'none/none' }}",
+        "query": ""
+       },
+       "response_variable": "es9",
+       "continue_on_error": true
+      },
+      {
+       "action": "rest_command.astrion_tvmaze_images",
+       "data": {
+        "id": "{{ (tv.content.id if (tv is defined and tv.status == 200 and tv.content is mapping) else (ts.content.id if (ts is defined and ts.status == 200 and ts.content is mapping) else 0)) }}"
+       },
+       "response_variable": "ti",
+       "continue_on_error": true
+      },
+      {
+       "action": "rest_command.astrion_justwatch_search",
+       "data": {
+        "q": "{{ show_q.split(':')[0].split(' - ')[0] | trim }}"
+       },
+       "response_variable": "jw",
+       "continue_on_error": true
+      },
+      {
+       "variables": {
+        "ok": "{{ tv is defined and tv.status == 200 and tv.content is mapping }}",
+        "show_name": "{{ tv.content.name if ok else show_q }}",
+        "ep": "{% from 'astrion_episode.jinja' import astrion_episode, astrion_hint %}{% set hint = '' %}{{ astrion_episode(tv.content._embedded.episodes | default([]), raw_title, hint.split('-')[0]) if ok and not channel else {} }}",
+        "season": "{{ ep.season if ep.season is defined else '' }}",
+        "number": "{{ ep.number if ep.number is defined else '' }}",
+        "game_art": "{% macro col(t) %}{% set c = t.color | default('333333') %}{% set g = c[2:4] | int(0, 16) %}{% set rr = c[0:2] | int(0, 16) %}{{ (t.alternateColor | default('555555')) if (rr * 0.3 + g * 0.6) < 30 else c }}{% endmacro %}{% set p = ((raw_title ~ ' ' ~ raw_series) | lower | regex_replace('[^a-z0-9 ]', '')) %}{% set ns = namespace(svg='') %}{% for r in [es0 if es0 is defined else none, es1 if es1 is defined else none, es2 if es2 is defined else none, es3 if es3 is defined else none, es4 if es4 is defined else none, es5 if es5 is defined else none, es6 if es6 is defined else none, es7 if es7 is defined else none, es8 if es8 is defined else none, es9 if es9 is defined else none] %}{% if not ns.svg and r is mapping and r.status == 200 and r.content is mapping %}{% for e in r.content.events | default([]) %}{% if not ns.svg %}{% set cs = e.competitions[0].competitors %}{% set names = cs | map(attribute='team') | map(attribute='displayName') | map('lower') | map('regex_replace', '[^a-z0-9 ]', '') | list %}{% if (e.name | lower | regex_replace('[^a-z0-9 ]', '')) == p or (names | select('in', p) | list | length == 2) or (cs | map(attribute='team') | map(attribute='location') | map('lower') | map('regex_replace', '[^a-z0-9 ]', '') | select('in', p) | list | length == 2) %}{% set away = (cs | selectattr('homeAway', 'eq', 'away') | first).team %}{% set home = (cs | selectattr('homeAway', 'eq', 'home') | first).team %}{% set ns.svg = \"<svg xmlns='http://www.w3.org/2000/svg' xmlns:xlink='http://www.w3.org/1999/xlink' data-astrion='game' viewBox='0 0 640 300' preserveAspectRatio='xMidYMid slice'>\" ~ \"<polygon points='0,0 350,0 290,300 0,300' fill='#\" ~ col(away) | trim ~ \"'/><polygon points='350,0 640,0 640,300 290,300' fill='#\" ~ col(home) | trim ~ \"'/>\" ~ \"<image href='\" ~ (away.logo | replace('/500/scoreboard/', '/500/')) ~ \"' x='185' y='92' width='116' height='116'/><image href='\" ~ (home.logo | replace('/500/scoreboard/', '/500/')) ~ \"' x='420' y='92' width='116' height='116'/></svg>\" %}{% endif %}{% endif %}{% endfor %}{% endif %}{% endfor %}{{ ('data:image/svg+xml,' ~ (ns.svg | urlencode)) if ns.svg else '' }}",
+        "jwb": "{% set q = ((show_q.split(':')[0].split(' - ')[0] | trim) | lower | regex_replace('[^a-z0-9]', '')) %}{% set ns = namespace(u='', f='') %}{% if jw is defined and jw.status == 200 and jw.content is mapping %}{% for e in (jw.content.data.popularTitles.edges if jw.content.data is defined and jw.content.data.popularTitles is defined else []) %}{% set n = e.node %}{% set c = n.content %}{% set nm = ((c.title | default('')) | lower | regex_replace('[^a-z0-9]', '')) %}{% set bd = (c.backdrops | default([]) | first | default({})).backdropUrl | default('') %}{% if bd and q and nm == q %}{% if not ns.u and n.objectType == 'SHOW' %}{% set ns.u = bd %}{% elif not ns.f %}{% set ns.f = bd %}{% endif %}{% endif %}{% endfor %}{% endif %}{% set u = ns.u or ns.f %}{{ ('https://images.justwatch.com' ~ u | replace('{profile}', 's1440') | replace('{format}', 'jpg')) if u else '' }}",
+        "bg": "{% set ns = namespace(u='', m='') %}{% if ti is defined and ti.status == 200 and ti.content is iterable and ti.content is not string %}{% for i in ti.content %}{% if i.type == 'background' and i.resolutions.original is defined %}{% if not ns.u %}{% set ns.u = i.resolutions.original.url %}{% endif %}{% if i.main and not ns.m %}{% set ns.m = i.resolutions.original.url %}{% endif %}{% endif %}{% endfor %}{% endif %}{{ ns.m or ns.u }}",
+        "image": "{% set u %}{% if game_art %}{{ game_art }}{% else %}{% set q = (show_q | lower | regex_replace('[^a-z0-9]', ''))[:12] %}{% set ns = namespace(u='') %}{% if ep.image is defined and ep.image %}{% set ns.u = ep.image.original %}{% elif bg %}{% set ns.u = bg %}{% elif jwb %}{% set ns.u = jwb %}{% elif ok and tv.content.image %}{% set ns.u = tv.content.image.original %}{% endif %}{% for r in [it1 if it1 is defined else none, it2 if it2 is defined else none] %}{% if not ns.u and r is mapping and r.status == 200 %}{% set c = r.content if r.content is mapping else (r.content | from_json) %}{% for x in c.results | default([]) %}{% set nm = ((x.collectionName or x.trackName or '') | lower | regex_replace('[^a-z0-9]', '')) %}{% if not ns.u and x.artworkUrl100 is defined and q and q in nm %}{% set ns.u = x.artworkUrl100 | replace('100x100bb', '1200x1200bb') %}{% endif %}{% endfor %}{% endif %}{% endfor %}{% if not ns.u and ts is defined and ts.status == 200 and ts.content is mapping and ts.content.image %}{% set ns.u = ts.content.image.original %}{% endif %}{{ ns.u }}{% endif %}{% endset %}{% set u = u | trim %}{% if not u and channel %}{% set nm = channel | replace('&', '&amp;') | replace('<', '') | replace(\"'\", '') %}{% set svg = \"<svg xmlns='http://www.w3.org/2000/svg' data-astrion='chan' data-ch='\" ~ nm ~ \"' viewBox='0 0 640 300'><defs><linearGradient id='g' x1='0' x2='1'><stop offset='0' stop-color='#101216'/><stop offset='1' stop-color='#262a31'/></linearGradient></defs><rect width='640' height='300' fill='url(#g)'/>\" ~ \"<text x='505' y='172' font-family='Segoe UI, Arial, sans-serif' font-size='56' font-weight='700' fill='#ffffff' text-anchor='middle'>\" ~ nm ~ \"</text></svg>\" %}{{ 'data:image/svg+xml,' ~ (svg | urlencode) }}{% else %}{{ u }}{% endif %}"
+       }
+      },
+      {
+       "event": "astrion_@@KEY@@_now_playing",
+       "event_data": {
+        "playback": "{{ playback }}",
+        "app_id": "{{ app_id }}",
+        "app_name": "{{ app_name }}",
+        "app_logo": "{{ app_logo }}",
+        "channel": "{{ channel }}",
+        "video": "{{ video }}",
+        "raw_title": "{{ raw_title }}",
+        "raw_series": "{{ raw_series }}",
+        "title": "{{ raw_title }}",
+        "series": "{{ show_name }}",
+        "season": "{{ season }}",
+        "episode": "{{ number }}",
+        "headline": "{{ show_name }}",
+        "subline": "{{ ('S' ~ season ~ ' E' ~ number ~ ' · ' if season != '' and number != '' else '') ~ sub }}",
+        "image": "{{ image | trim }}"
+       }
+      }
+     ],
+     "else": [
+      {
+       "if": [
+        {
+         "condition": "template",
+         "value_template": "{{ music and (cast_artist or raw_series) != '' }}"
+        }
+       ],
+       "then": [
+        {
+         "action": "rest_command.astrion_audiodb_artist",
+         "data": {
+          "artist": "{{ ((cast_artist or raw_series).split(',')[0]) | trim }}"
+         },
+         "response_variable": "adb_art",
+         "continue_on_error": true
+        }
+       ]
+      },
+      {
+       "event": "astrion_@@KEY@@_now_playing",
+       "event_data": {
+        "playback": "{{ playback }}",
+        "app_id": "{{ app_id }}",
+        "app_name": "{{ app_name }}",
+        "app_logo": "{{ app_logo }}",
+        "channel": "{{ channel }}",
+        "video": "{{ video }}",
+        "raw_title": "{{ raw_title }}",
+        "raw_series": "{{ raw_series }}",
+        "title": "{{ cast_title or raw_title }}",
+        "series": "",
+        "season": "",
+        "episode": "",
+        "headline": "{{ cast_title or raw_title or app_name }}",
+        "subline": "{{ cast_artist or raw_series }}",
+        "image": "{% set c %}{{ cast_pic }}{% endset %}{% set c = c | trim %}{% set fan = '' %}{% if adb_art is defined and adb_art.status == 200 %}{% set j = adb_art.content if adb_art.content is mapping else (adb_art.content | from_json) %}{% set ar = (j.artists or [none])[0] %}{% if ar %}{% set fan = ar.strArtistFanart or ar.strArtistWideThumb or '' %}{% endif %}{% endif %}{% if c and music %}{{ c ~ '#astrionmusic&fan=' ~ (fan or '') | urlencode }}{% else %}{{ c }}{% endif %}"
+       }
+      }
+     ]
+    }
+   ]
+  }
+ ],
+ "mode": "queued",
+ "max": 2,
+ "max_exceeded": "silent"
+}

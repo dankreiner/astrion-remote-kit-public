@@ -1,0 +1,44 @@
+{
+  "tvs": [
+    {
+      "key": "den",
+      "name": "Den TV",
+      "type": "android_tv",
+      "remote": "remote.CHANGE_ME",
+      "player": "media_player.CHANGE_ME",
+      "adb": "media_player.CHANGE_ME",
+      "volume": "media_player.CHANGE_ME",
+      "appleTvApp": "com.apple.atve.androidtv.appletv"
+    },
+    {
+      "key": "bedroom",
+      "name": "Bedroom Apple TV",
+      "type": "apple_tv",
+      "remote": "remote.CHANGE_ME",
+      "player": "media_player.CHANGE_ME",
+      "volume": "media_player.CHANGE_ME"
+    }
+  ],
+  "start": "den",
+  "features": {
+    "nowPlaying": true,
+    "compress": true,
+    "liveGuide": false,
+    "watchNext": false
+  },
+  "services": {
+    "netflix": false,
+    "primevideo": false,
+    "hulu": false
+  },
+  "colorKeys": {
+    "red": "last_app",
+    "green": "next_episode",
+    "blue": "subtitles",
+    "yellow": "sleep"
+  },
+  "picture": "plain",
+  "tabs": [],
+  "shortcuts": { "light": "", "cover": "", "music": "", "climate": "" },
+  "appKeys": {}
+}

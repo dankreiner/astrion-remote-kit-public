@@ -1,0 +1,64 @@
+{
+ "astrion_@@KEY@@_last_app": {
+  "alias": "Astrion - @@NAME@@ last app",
+  "description": "Goes back to the app you used before this one. From the home screen, reopens the newest app.",
+  "mode": "single",
+  "sequence": [
+   {
+    "variables": {
+     "s": "sensor.astrion_@@KEY@@_last_app",
+     "now_app": "{{ state_attr('@@PLAYER@@','app_id') or '' }}"
+    }
+   },
+   {
+    "variables": {
+     "target": "{{ (state_attr(s,'previous') if now_app == state_attr(s,'current') else state_attr(s,'current')) or '' }}"
+    }
+   },
+   {
+    "condition": "template",
+    "value_template": "{{ target is match('[A-Za-z0-9._-]+$') }}"
+   },
+   "@@OPEN@@"
+  ]
+ },
+ "astrion_@@KEY@@_sleep": {
+  "alias": "Astrion - @@NAME@@ sleep timer",
+  "description": "Each press steps through 30, 60 and 90 minutes, then off.",
+  "mode": "single",
+  "sequence": [
+   {
+    "variables": {
+     "mins": "{% set t = 'timer.astrion_@@KEY@@_sleep' %}{% set d = state_attr(t,'duration') or '' %}{{ 30 if not is_state(t,'active') else {'0:30:00': 60, '1:00:00': 90}.get(d, 0) }}"
+    }
+   },
+   {
+    "if": [
+     {
+      "condition": "template",
+      "value_template": "{{ mins | int(0) > 0 }}"
+     }
+    ],
+    "then": [
+     {
+      "action": "timer.start",
+      "target": {
+       "entity_id": "timer.astrion_@@KEY@@_sleep"
+      },
+      "data": {
+       "duration": "{{ mins | int * 60 }}"
+      }
+     }
+    ],
+    "else": [
+     {
+      "action": "timer.cancel",
+      "target": {
+       "entity_id": "timer.astrion_@@KEY@@_sleep"
+      }
+     }
+    ]
+   }
+  ]
+ }
+}

@@ -1,0 +1,95 @@
+{
+ "astrion_netflix_today": {
+  "alias": "Astrion - Netflix today",
+  "description": "Lists today's titles from your Netflix history for the picker on the Now Playing tile.",
+  "mode": "queued",
+  "sequence": [
+   {
+    "action": "rest_command.astrion_netflix_viewed",
+    "response_variable": "nv",
+    "continue_on_error": true
+   },
+   {
+    "variables": {
+     "found": "{% set h = nv.content if nv is defined and nv.status == 200 and nv.content is string else '' %}{% set today = now().month ~ '/' ~ now().day ~ '/' ~ now().strftime('%y') %}{% set nx = now() + timedelta(days=1) %}{% set tmr = nx.month ~ '/' ~ nx.day ~ '/' ~ nx.strftime('%y') %}{% set ns = namespace(t=[]) %}{% if 'description+title-link' in h %}{% set parts = h.split('description+title-link') %}{% for i in range(1, [parts | length, 30] | min) %}{% set d = parts[i-1][-400:] | regex_findall('>(\\d{1,2}/\\d{1,2}/\\d{2})<') %}{% set t = parts[i][:600].split('</a>')[0].split('>')[-1] | replace('&quot;', '\"') | replace('&#x27;', \"'\") | replace('&amp;', '&') %}{% if (d | last | default('')) in [today, tmr] and t not in ns.t %}{% set ns.t = ns.t + [t] %}{% endif %}{% endfor %}{% endif %}{{ {'titles': ns.t} | tojson }}"
+    }
+   },
+   {
+    "variables": {
+     "items": []
+    }
+   },
+   {
+    "repeat": {
+     "for_each": "{{ found.titles }}",
+     "sequence": [
+      {
+       "variables": {
+        "t": "{{ repeat.item }}",
+        "bits": "{{ repeat.item.split(': ') }}",
+        "is_ep": "{{ (bits | length >= 3) or (bits | length == 2 and repeat.item.endswith('\"')) }}",
+        "show": "{{ bits[0] if is_ep else repeat.item }}",
+        "season": "{{ (bits[1] | regex_findall('\\\\d+') | first | default('')) if bits | length >= 3 else '' }}",
+        "ep_name": "{{ ((bits[2:] if bits | length >= 3 else bits[1:]) | join(': ')) | trim('\"') if is_ep else '' }}"
+       }
+      },
+      {
+       "if": [
+        {
+         "condition": "template",
+         "value_template": "{{ is_ep }}"
+        }
+       ],
+       "then": [
+        {
+         "action": "rest_command.astrion_tvmaze_show_episodes",
+         "data": {
+          "show": "{{ show }}"
+         },
+         "response_variable": "tv",
+         "continue_on_error": true
+        }
+       ]
+      },
+      {
+       "variables": {
+        "ep": "{% set ns = namespace(e=none) %}{% if is_ep and tv is defined and tv.status == 200 and tv.content is mapping %}{% for e in tv.content._embedded.episodes | default([]) %}{% if ns.e is none and (e.name | lower) == (ep_name | lower) and ((season | string) == '' or (e.season | string) == (season | string)) %}{% set ns.e = e %}{% endif %}{% endfor %}{% endif %}{{ ns.e if ns.e else {} }}",
+        "sn": "{{ ep.season if ep.season is defined else season }}",
+        "num": "{{ ep.number if ep.number is defined else (1 if (ep_name | lower) == 'pilot' else '') }}",
+        "label": "{{ show ~ ((' · S' ~ sn ~ (' E' ~ num if num | string != '' else '')) if sn | string != '' else '') ~ ((' · ' ~ ep_name) if ep_name else '') }}",
+        "items": "{{ items + [{'text': t, 'label': label}] }}"
+       }
+      }
+     ]
+    }
+   },
+   {
+    "variables": {
+     "out": "{{ {'titles': found.titles, 'items': items} }}"
+    }
+   },
+   {
+    "stop": "done",
+    "response_variable": "out"
+   }
+  ]
+ },
+ "astrion_@@KEY@@_netflix_pick": {
+  "alias": "Astrion - @@NAME@@ Netflix pick",
+  "description": "Puts the picked title on the tile.",
+  "mode": "restart",
+  "fields": {
+   "text": {
+    "description": "Netflix history title"
+   }
+  },
+  "sequence": [
+   {
+    "event": "astrion_@@KEY@@_netflix_pick",
+    "event_data": {
+     "text": "{{ text }}"
+    }
+   }
+  ]
+ }
+}

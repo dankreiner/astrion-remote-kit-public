@@ -1,0 +1,24 @@
+{
+ "id": "astrion_@@KEY@@_sleep_end",
+ "alias": "Astrion - @@NAME@@ sleep timer ends",
+ "description": "Turns the TV off when the sleep timer runs out.",
+ "triggers": [
+  {
+   "trigger": "event",
+   "event_type": "timer.finished",
+   "event_data": {
+    "entity_id": "timer.astrion_@@KEY@@_sleep"
+   }
+  }
+ ],
+ "conditions": [],
+ "actions": [
+  {
+   "action": "media_player.turn_off",
+   "target": {
+    "entity_id": "@@PLAYER@@"
+   }
+  }
+ ],
+ "mode": "single"
+}

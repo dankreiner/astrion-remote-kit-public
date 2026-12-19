@@ -1,0 +1,51 @@
+[
+ {
+  "triggers": [
+   {
+    "trigger": "event",
+    "event_type": "astrion_apple_tv_episode",
+    "event_data": {
+     "tv": "@@KEY@@"
+    }
+   }
+  ],
+  "sensor": [
+   {
+    "name": "Astrion @@KEY@@ episode lookup",
+    "unique_id": "astrion_@@KEY@@_episode_lookup",
+    "icon": "mdi:television-guide",
+    "state": "{{ trigger.event.data.code | default('', true) or 'none' }}",
+    "attributes": {
+     "show": "{{ trigger.event.data.show }}",
+     "episode_title": "{{ trigger.event.data.title }}",
+     "season": "{{ trigger.event.data.season }}",
+     "episode": "{{ trigger.event.data.episode }}"
+    }
+   }
+  ]
+ },
+ {
+  "sensor": [
+   {
+    "name": "Astrion @@KEY@@ now playing",
+    "unique_id": "astrion_@@KEY@@_now_playing",
+    "icon": "mdi:apple",
+    "state": "{{ states('@@PLAYER@@') }}",
+    "picture": "{{ state_attr('@@PLAYER@@', 'entity_picture') or '' }}",
+    "attributes": {
+     "media_title": "{% set p = '@@PLAYER@@' %}{% set l = 'sensor.astrion_@@KEY@@_episode_lookup' %}{% set t = state_attr(p, 'media_title') or '' %}{% set a = state_attr(p, 'media_artist') or '' %}{% set sr = state_attr(p, 'media_series_title') or '' %}{% set hit = t and state_attr(l, 'episode_title') == t and state_attr(l, 'show') == (sr or a) and states(l) not in ['none', 'unknown', 'unavailable'] %}{{ (sr or a) if hit or sr else t }}",
+     "media_artist": "{% set p = '@@PLAYER@@' %}{% set l = 'sensor.astrion_@@KEY@@_episode_lookup' %}{% set t = state_attr(p, 'media_title') or '' %}{% set a = state_attr(p, 'media_artist') or '' %}{% set sr = state_attr(p, 'media_series_title') or '' %}{% set hit = t and state_attr(l, 'episode_title') == t and state_attr(l, 'show') == (sr or a) and states(l) not in ['none', 'unknown', 'unavailable'] %}{{ (states(l) ~ ' · ' ~ t) if hit else t if sr else a }}",
+     "media_season": "{% set p = '@@PLAYER@@' %}{% set l = 'sensor.astrion_@@KEY@@_episode_lookup' %}{% set t = state_attr(p, 'media_title') or '' %}{% set a = state_attr(p, 'media_artist') or '' %}{% set sr = state_attr(p, 'media_series_title') or '' %}{% set hit = t and state_attr(l, 'episode_title') == t and state_attr(l, 'show') == (sr or a) and states(l) not in ['none', 'unknown', 'unavailable'] %}{{ state_attr(l, 'season') if hit else '' }}",
+     "media_episode": "{% set p = '@@PLAYER@@' %}{% set l = 'sensor.astrion_@@KEY@@_episode_lookup' %}{% set t = state_attr(p, 'media_title') or '' %}{% set a = state_attr(p, 'media_artist') or '' %}{% set sr = state_attr(p, 'media_series_title') or '' %}{% set hit = t and state_attr(l, 'episode_title') == t and state_attr(l, 'show') == (sr or a) and states(l) not in ['none', 'unknown', 'unavailable'] %}{{ state_attr(l, 'episode') if hit else '' }}",
+     "media_album_name": "{{ state_attr('@@PLAYER@@', 'media_album_name') or '' }}",
+     "app_id": "{{ state_attr('@@PLAYER@@', 'app_id') or '' }}",
+     "app_name": "{{ state_attr('@@PLAYER@@', 'app_name') or '' }}",
+     "media_content_id": "{{ state_attr('@@PLAYER@@', 'media_content_id') or '' }}",
+     "media_duration": "{{ state_attr('@@PLAYER@@', 'media_duration') }}",
+     "media_position": "{{ state_attr('@@PLAYER@@', 'media_position') }}",
+     "media_position_updated_at": "{% set u = state_attr('@@PLAYER@@', 'media_position_updated_at') %}{{ u.isoformat() if u else none }}"
+    }
+   }
+  ]
+ }
+]

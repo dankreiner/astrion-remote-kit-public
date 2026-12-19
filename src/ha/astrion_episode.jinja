@@ -1,0 +1,52 @@
+{#- Finds the season and episode for a Now Playing title.
+    Handles censored names (F**king), accents and punctuation, "Part One" / "Part 1", and shows that
+    reuse episode names across seasons. Returns {} when unsure, never a guess. -#}
+{%- macro astrion_norm(s) -%}
+{%- set x = (s | default('', true) | string) | replace('&', ' and ') | regex_replace('[*]+', 'zqz') -%}
+{%- if x | trim -%}{{ x | slugify | replace('_', '') }}{%- endif -%}
+{%- endmacro -%}
+
+{%- macro astrion_hint(items, pkg, series) -%}
+{%- set ns = namespace(h='') -%}{%- set q = astrion_norm(series) -%}
+{%- for i in (items or []) -%}{%- if not ns.h and q and i.pkg == pkg and astrion_norm(i.title) == q -%}
+{%- set m = i.sub | regex_findall('S(\\d+) E(\\d+)') -%}{%- if m -%}{%- set ns.h = m[0][0] ~ '-' ~ m[0][1] -%}{%- endif -%}
+{%- endif -%}{%- endfor -%}{{ ns.h }}
+{%- endmacro -%}
+
+{%- macro astrion_episode(episodes, title, season_hint='') -%}
+{%- set ns = namespace(c=[], part='') -%}
+{%- set t = (title | default('', true) | string) | trim -%}
+{%- set eps = episodes | default([], true) -%}
+{%- set direct = t | regex_findall('(?i)^S(?:eason)? ?(\\d+)[ ,:]*E(?:p|pisode)?\\.? ?(\\d+)') -%}
+{%- if direct -%}
+  {%- set ns.c = eps | selectattr('season', 'eq', direct[0][0] | int) | selectattr('number', 'eq', direct[0][1] | int) | list -%}
+{%- endif -%}
+{%- if t and not ns.c -%}{%- for e in eps -%}{%- if (e.name | default('', true) | lower) == (t | lower) -%}{%- set ns.c = ns.c + [e] -%}{%- endif -%}{%- endfor -%}{%- endif -%}
+{%- if t and not ns.c -%}
+  {%- set n = astrion_norm(t) -%}
+  {%- set words = [('one','1'),('two','2'),('three','3'),('four','4'),('five','5'),('six','6'),('seven','7'),('eight','8'),('nine','9'),('ten','10')] -%}
+  {%- set nw = namespace(s=n) -%}{%- for a, b in words -%}{%- set nw.s = nw.s | regex_replace('(part|chapter|episode)' ~ a ~ '$', '\\g<1>' ~ b) -%}{%- endfor -%}
+  {%- set names = namespace(l=[]) -%}
+  {%- for e in eps -%}{%- set names.l = names.l + [astrion_norm(e.name)] -%}{%- endfor -%}
+  {%- for e in eps -%}{%- if n and names.l[loop.index0] == n -%}{%- set ns.c = ns.c + [e] -%}{%- endif -%}{%- endfor -%}
+  {%- if not ns.c and 'zqz' in n and n | replace('zqz', '') | length >= 2 -%}
+    {%- set rx = '^' ~ (n | replace('zqz', '[a-z0-9]{1,10}')) ~ '$' -%}
+    {%- for e in eps -%}{%- if names.l[loop.index0] is match(rx) -%}{%- set ns.c = ns.c + [e] -%}{%- endif -%}{%- endfor -%}
+  {%- endif -%}
+  {%- if n and not ns.c -%}
+    {%- for e in eps -%}{%- set m = names.l[loop.index0] -%}{%- if 'zqz' in m and m | replace('zqz', '') | length >= 2 and n is match('^' ~ (m | replace('zqz', '[a-z0-9]{1,10}')) ~ '$') -%}{%- set ns.c = ns.c + [e] -%}{%- endif -%}{%- endfor -%}
+  {%- endif -%}
+  {%- if not ns.c and nw.s | length >= 5 and 'zqz' not in n -%}
+    {%- for e in eps -%}{%- set m = namespace(s=names.l[loop.index0]) -%}
+      {%- for a, b in words -%}{%- set m.s = m.s | regex_replace('(part|chapter|episode)' ~ a ~ '$', '\\g<1>' ~ b) -%}{%- endfor -%}
+      {%- if m.s == nw.s or m.s.endswith(nw.s) or m.s.startswith(nw.s) or (m.s | length >= 6 and (nw.s.endswith(m.s) or nw.s.startswith(m.s))) -%}{%- set ns.c = ns.c + [e] -%}{%- endif -%}
+    {%- endfor -%}
+  {%- endif -%}
+{%- endif -%}
+{%- if ns.c | length > 1 and season_hint | string -%}{%- set ns.c = ns.c | selectattr('season', 'eq', season_hint | int(-1)) | list -%}{%- endif -%}
+{%- if ns.c | length == 1 -%}
+  {%- set e = ns.c[0] -%}
+  {%- set img = (e.image | default({}, true)).original | default('', true) -%}
+  {%- if e.season and e.number -%}{{ dict({'season': e.season, 'number': e.number, 'name': e.name}, **({'image': {'original': img}} if img else {})) | tojson }}{%- else -%}{}{%- endif -%}
+{%- else -%}{}{%- endif -%}
+{%- endmacro -%}

@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="local.astrion.watchnext" android:versionCode="1" android:versionName="1.0">
+  <uses-sdk android:minSdkVersion="28" android:targetSdkVersion="34"/>
+  <!-- No INTERNET permission: the list only leaves through the adb shell. -->
+  <uses-permission android:name="android.permission.READ_TV_LISTINGS"/>
+  <uses-feature android:name="android.software.leanback" android:required="false"/>
+  <uses-feature android:name="android.hardware.touchscreen" android:required="false"/>
+  <queries><provider android:authorities="android.media.tv"/></queries>
+  <application android:label="Astrion Watch Next" android:allowBackup="false">
+    <provider android:name=".ListProvider" android:authorities="local.astrion.watchnext" android:exported="true"/>
+    <activity android:name=".OpenActivity" android:exported="true" android:excludeFromRecents="true" android:noHistory="true" android:theme="@android:style/Theme.NoDisplay"/>
+  </application>
+</manifest>

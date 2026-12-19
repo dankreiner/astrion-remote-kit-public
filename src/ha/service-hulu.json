@@ -1,0 +1,229 @@
+{
+ "block": {
+  "if": [
+   {
+    "condition": "template",
+    "value_template": "{{ fg == 'com.hulu.livingroomplus' or app_id == 'com.hulu.livingroomplus' }}"
+   }
+  ],
+  "then": [
+   {
+    "variables": {
+     "hu_state": "{% set b = (raw.split('package=com.hulu.livingroomplus')[1] if 'package=com.hulu.livingroomplus' in raw else '') %}{% if 'state=PLAYING' in b.split('package=')[0] %}playing{% elif 'state=PAUSED' in b.split('package=')[0] %}paused{% elif 'state=BUFFERING' in b.split('package=')[0] %}buffering{% else %}on{% endif %}",
+     "hu_title": "{% set b = (raw.split('package=com.hulu.livingroomplus')[1] if 'package=com.hulu.livingroomplus' in raw else '') %}{% set d = (b.split('package=')[0].split('description=')[1].split('\\n')[0] | trim) if 'description=' in b.split('package=')[0] else '' %}{% set t = d.split(', ')[0] if d else '' %}{{ '' if t in ['PrimeVideo','Hulu','null'] else t }}"
+    }
+   },
+   {
+    "variables": {
+     "hu_new": "{{ (state_attr(cur,'app_id') or '') != 'com.hulu.livingroomplus' }}"
+    }
+   },
+   {
+    "if": [
+     {
+      "condition": "template",
+      "value_template": "{{ hu_new }}"
+     }
+    ],
+    "then": [
+     {
+      "event": "astrion_@@KEY@@_now_playing",
+      "event_data": {
+       "playback": "{{ hu_state }}",
+       "app_id": "com.hulu.livingroomplus",
+       "app_name": "Hulu",
+       "app_logo": "",
+       "channel": "",
+       "video": "{{ video }}",
+       "raw_title": "",
+       "raw_series": "",
+       "title": "",
+       "series": "",
+       "season": "",
+       "episode": "",
+       "headline": "Hulu",
+       "subline": "",
+       "image": ""
+      }
+     },
+     {
+      "event": "astrion_@@KEY@@_hulu_pick"
+     }
+    ],
+    "else": [
+     {
+      "if": [
+       {
+        "condition": "template",
+        "value_template": "{{ (hu_state != states(cur) and hu_state != 'on') or (video != '' and video != (state_attr(cur,'video_format') or '')) }}"
+       }
+      ],
+      "then": [
+       {
+        "event": "astrion_@@KEY@@_now_playing",
+        "event_data": {
+         "playback": "{{ hu_state if hu_state != 'on' else states(cur) }}",
+         "app_id": "com.hulu.livingroomplus",
+         "app_name": "Hulu",
+         "app_logo": "",
+         "channel": "",
+         "video": "{{ video or (state_attr(cur,'video_format') or '') }}",
+         "raw_title": "",
+         "raw_series": "",
+         "title": "{{ state_attr(cur,'episode_title') or '' }}",
+         "series": "{{ state_attr(cur,'media_series_title') or '' }}",
+         "season": "{{ state_attr(cur,'media_season') or '' }}",
+         "episode": "{{ state_attr(cur,'media_episode') or '' }}",
+         "headline": "{{ state_attr(cur,'media_title') or 'Hulu' }}",
+         "subline": "{{ state_attr(cur,'media_artist') or '' }}",
+         "image": "{{ state_attr(cur,'entity_picture') or '' }}"
+        }
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "stop": "Hulu handled"
+   }
+  ]
+ },
+ "automation": {
+  "id": "astrion_@@KEY@@_hulu",
+  "alias": "Astrion - @@NAME@@ Hulu title",
+  "description": "Hulu does not tell the TV what is playing. While it is open, this reads the newest entry of your own Hulu watch history.",
+  "triggers": [
+   {
+    "trigger": "state",
+    "entity_id": "@@PLAYER@@",
+    "attribute": "app_id",
+    "to": "com.hulu.livingroomplus"
+   },
+   {
+    "trigger": "time_pattern",
+    "seconds": "/30"
+   },
+   {
+    "trigger": "event",
+    "event_type": "astrion_@@KEY@@_hulu_pick",
+    "id": "pick"
+   }
+  ],
+  "conditions": [
+   {
+    "condition": "template",
+    "value_template": "{{ state_attr('@@PLAYER@@','app_id') == 'com.hulu.livingroomplus' }}"
+   }
+  ],
+  "actions": [
+   {
+    "delay": "{{ '00:00:00' if trigger.id == 'pick' else '00:00:02' }}"
+   },
+   {
+    "action": "rest_command.astrion_hulu_history",
+    "response_variable": "hh",
+    "continue_on_error": true
+   },
+   {
+    "variables": {
+     "first": "{% set c = hh.content if hh is defined and hh.status == 200 and hh.content is mapping else {} %}{% set comps = c.components | default([]) %}{% set items = comps[0]['items'] | default([]) if comps else [] %}{{ items[0] if items else {} }}"
+    }
+   },
+   {
+    "condition": "template",
+    "value_template": "{{ first.name is defined }}"
+   },
+   {
+    "if": [
+     {
+      "condition": "template",
+      "value_template": "{{ first._type == 'series' }}"
+     }
+    ],
+    "then": [
+     {
+      "action": "rest_command.astrion_hulu_series",
+      "data": {
+       "id": "{{ first.id }}"
+      },
+      "response_variable": "hs",
+      "continue_on_error": true
+     },
+     {
+      "variables": {
+       "ep": "{% set c = hs.content if hs is defined and hs.status == 200 and hs.content is mapping else {} %}{{ c.details.vod_items.focus.entity if c.details is defined and c.details.vod_items is defined and c.details.vod_items.focus is defined and c.details.vod_items.focus.entity is defined else {} }}"
+      }
+     }
+    ],
+    "else": [
+     {
+      "variables": {
+       "ep": "{{ {} }}"
+      }
+     }
+    ]
+   },
+   {
+    "variables": {
+     "is_show": "{{ first._type == 'series' and (ep.name | default('')) != first.name and (ep.number | default('') | string) not in ['', '0'] }}",
+     "show": "{{ first.name }}",
+     "sn": "{{ ep.season | default('') if is_show else '' }}",
+     "num": "{{ ep.number | default('') if is_show else '' }}",
+     "ep_name": "{{ ep.name | default('') if is_show else '' }}",
+     "image": "{% set ns = namespace(u='') %}{% for src in [ep.artwork | default({}), first.artwork | default({})] %}{% for k in ['video.horizontal.hero','detail.horizontal.hero','program.tile'] %}{% if not ns.u and src is mapping and src[k] is defined and src[k].path is defined %}{% set ns.u = src[k].path %}{% endif %}{% endfor %}{% endfor %}{{ (ns.u ~ ('&' if '?' in ns.u else '?') ~ 'size=1280x720&format=jpeg') if ns.u else '' }}"
+    }
+   },
+   {
+    "condition": "template",
+    "value_template": "{{ show != '' and (show != (state_attr('sensor.astrion_@@KEY@@_now_playing','media_title') or '') or ep_name != (state_attr('sensor.astrion_@@KEY@@_now_playing','episode_title') or '') or (state_attr('sensor.astrion_@@KEY@@_now_playing','entity_picture') or '') == '') }}"
+   },
+   {
+    "event": "astrion_@@KEY@@_now_playing",
+    "event_data": {
+     "playback": "{{ states('sensor.astrion_@@KEY@@_now_playing') if states('sensor.astrion_@@KEY@@_now_playing') in ['playing','paused','buffering'] else 'playing' }}",
+     "app_id": "com.hulu.livingroomplus",
+     "app_name": "Hulu",
+     "app_logo": "",
+     "channel": "",
+     "video": "{{ state_attr('sensor.astrion_@@KEY@@_now_playing','video_format') or '' }}",
+     "raw_title": "",
+     "raw_series": "",
+     "title": "{{ ep_name }}",
+     "series": "{{ show if is_show else '' }}",
+     "season": "{{ sn }}",
+     "episode": "{{ num }}",
+     "headline": "{{ show }}",
+     "subline": "{{ ((('S' ~ sn ~ (' E' ~ num if num | string != '' else '') ~ ' · ') if sn | string != '' else '') ~ ep_name) if is_show else '' }}",
+     "image": "{{ image }}"
+    }
+   }
+  ],
+  "mode": "single"
+ },
+ "lookups": {
+  "astrion_hulu_history": {
+   "url": "https://discover.hulu.com/content/v5/hubs/watch-history?schema=1&limit=3",
+   "method": "get",
+   "timeout": 20,
+   "headers": {
+    "Cookie": "!secret astrion_hulu_cookie",
+    "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0 Safari/537.36",
+    "Accept": "application/json",
+    "Origin": "https://www.hulu.com",
+    "Referer": "https://www.hulu.com/"
+   }
+  },
+  "astrion_hulu_series": {
+   "url": "https://discover.hulu.com/content/v5/hubs/series/{{ id }}?schema=1&limit=1",
+   "method": "get",
+   "timeout": 20,
+   "headers": {
+    "Cookie": "!secret astrion_hulu_cookie",
+    "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0 Safari/537.36",
+    "Accept": "application/json",
+    "Origin": "https://www.hulu.com",
+    "Referer": "https://www.hulu.com/"
+   }
+  }
+ }
+}

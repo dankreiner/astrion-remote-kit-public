@@ -1,0 +1,38 @@
+{
+ "triggers": [
+  {
+   "trigger": "event",
+   "event_type": "astrion_@@KEY@@_now_playing"
+  }
+ ],
+ "sensor": [
+  {
+   "name": "Astrion @@KEY@@ now playing",
+   "unique_id": "astrion_@@KEY@@_now_playing",
+   "icon": "mdi:television-play",
+   "state": "{{ trigger.event.data.playback }}",
+   "picture": "{{ trigger.event.data.image }}",
+   "attributes": {
+    "app_id": "{{ trigger.event.data.app_id | default('') }}",
+    "app_name": "{{ trigger.event.data.app_name | default('') }}",
+    "app_logo": "{{ trigger.event.data.app_logo | default('') }}",
+    "media_title": "{{ trigger.event.data.headline | default('') }}",
+    "media_artist": "{{ trigger.event.data.subline | default('') }}",
+    "video_format": "{{ trigger.event.data.video | default('') }}",
+    "channel": "{{ trigger.event.data.channel | default('') }}",
+    "media_series_title": "{{ trigger.event.data.series | default('') }}",
+    "media_season": "{{ trigger.event.data.season | default('') }}",
+    "media_episode": "{{ trigger.event.data.episode | default('') }}",
+    "episode_title": "{{ trigger.event.data.title | default('') }}",
+    "raw_title": "{{ trigger.event.data.raw_title | default('') }}",
+    "raw_series": "{{ trigger.event.data.raw_series | default('') }}"
+   }
+  },
+  {
+   "name": "Astrion @@KEY@@ video format",
+   "unique_id": "astrion_@@KEY@@_video_format",
+   "icon": "mdi:hdr",
+   "state": "{{ trigger.event.data.video | default('', true) or 'SDR' }}"
+  }
+ ]
+}

@@ -1,0 +1,1738 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#121214">
+<title>Astrion Remote</title>
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; background: #121214; color: #f5f5f5; font: 16px system-ui, sans-serif; }
+  .views { position: sticky; top: 0; z-index: 2; display: flex; justify-content: center;
+    gap: clamp(2px, 1vw, 5px); padding: 6px; background: #121214; border-bottom: 1px solid #303034;
+    user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+  .views button { background: transparent; color: inherit; border: 1px solid transparent;
+    border-radius: 7px; font: inherit; min-height: 42px; padding: 0 clamp(4px, 1.9vw, 12px);
+    white-space: nowrap; cursor: pointer;
+    touch-action: manipulation; }
+  .views button[aria-pressed="true"] { color: #ffce76; background: #302617; border-color: #67502a; }
+  main { width: min(100%, 418px); margin: auto;
+    padding: 10px clamp(3px, 1.3vw, 8px) max(10px, env(safe-area-inset-bottom)); }
+  .handset { position: relative; }
+  #shell { width: 100%; height: auto; display: block; }
+  #lower-shell:not([hidden]) { display: block; width: 100%; height: auto; }
+  #screen { position: absolute; overflow: hidden; background: #101113; }
+  iframe { display: block; border: 0; transform-origin: top left; }
+  [hidden] { display: none; }
+  .hotspot { position: absolute; padding: 0; border: 0; background: transparent; border-radius: 7px;
+    touch-action: manipulation; cursor: pointer; -webkit-tap-highlight-color: transparent;
+    user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+  .hotspot[data-key="select"] { border-radius: 50%; }
+  .hotspot[data-caption]::after { content: attr(data-caption); position: absolute; inset: auto 0 5%; text-align: center; white-space: nowrap;
+    font: 600 9px/1.1 system-ui, sans-serif; color: #e8eaee; pointer-events: none; }
+  .hotspot[data-cover]::after { content: attr(data-cover); position: absolute; inset: 8%; display: grid; place-items: center; overflow: hidden;
+    border-radius: 5px; background: #161616; color: #f2f2f2; font: 600 11px/1.1 system-ui, sans-serif; pointer-events: none; }
+  .hotspot:focus-visible { outline: 2px solid #ffc24a; outline-offset: 0; }
+  .key-face { position: absolute; inset: 0; pointer-events: none; opacity: 0;
+    background: var(--skin-image) center / 100% 100% no-repeat;
+    transition: opacity 125ms ease-out, background-position 125ms ease-out; }
+  .hotspot[data-pressed] + .key-face { opacity: 1; background-position: center 1.5px;
+    filter: brightness(.7); transition-duration: 40ms; }
+  .hotspot[data-lighted][data-pressed] + .key-face { filter: brightness(.85); }
+  @media (prefers-reduced-motion: reduce) {
+    .key-face { transition: none; }
+    .hotspot[data-pressed] + .key-face { background-position: center; }
+  }
+  footer { display: flex; gap: 12px; justify-content: space-between; align-items: start; padding: 6px 4px; font-size: .85rem; }
+  footer a { color: #eacc87; flex: none; }
+  #status { margin: 0; color: #e3c18a; }
+  #view-status { position: sticky; top: 55px; z-index: 2; margin: 0;
+    padding: 7px 12px; background: #302617; color: #ffce76; text-align: center; }
+  #view-status:empty { display: none; }
+  #app-drawer { width: min(calc(100% - 24px), 470px); max-height: min(82dvh, 640px);
+    padding: 0; border: 1px solid #45454c; border-radius: 16px; color: #f5f5f5; background: #18191e; }
+  #app-drawer::backdrop { background: #0009; }
+  .app-header { position: sticky; top: 0; background: #18191e; padding: 14px; z-index: 1; }
+  .app-heading, .app-controls { display: flex; align-items: center; gap: 8px; }
+  .app-heading { justify-content: space-between; margin-bottom: 10px; }
+  .app-heading h2 { font-size: 1.15rem; margin: 0; }
+  #app-drawer button, #app-drawer select, #app-drawer input {
+    min-height: 42px; border: 1px solid #45454c; border-radius: 8px;
+    background: #24262e; color: inherit; font: inherit; padding: 6px 10px; }
+  #app-device { min-width: 0; flex: 1; }
+  #app-search { width: 100%; margin-top: 8px; }
+  #apps-status { margin: 0 14px 8px; color: #eacc87; }
+  #apps-status:empty { display: none; }
+  #app-results { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; padding: 0 14px 14px; }
+  #app-results button { min-height: 48px; overflow-wrap: anywhere; text-align: left; }
+</style>
+</head>
+<body>
+<nav class="views" aria-label="Astrion views">
+  <button type="button" aria-pressed="true">Remote</button>
+  <button id="tv-live" type="button" title="Open YouTube TV Live on the selected device">Live Guide</button>
+  <button id="show-apps" type="button" aria-haspopup="dialog">Apps</button>
+</nav>
+<p id="view-status" role="status"></p>
+<dialog id="app-drawer" aria-labelledby="apps-heading">
+  <div class="app-header">
+    <div class="app-heading"><h2 id="apps-heading">Apps</h2><button id="close-apps" type="button" aria-label="Close apps">×</button></div>
+    <div class="app-controls">
+      <select id="app-device" aria-label="TV for apps"></select>
+      <button id="app-switcher" type="button" hidden>App Switcher</button>
+    </div>
+    <input id="app-search" type="search" placeholder="Search apps" aria-label="Search apps">
+  </div>
+  <p id="apps-status" role="status"></p>
+  <div id="app-results"></div>
+</dialog>
+<main>
+  <div class="handset" aria-label="Astrion remote">
+    <img id="shell" alt="" aria-hidden="true">
+    <div id="screen"><iframe id="engine" title="Harmonium screen"></iframe></div>
+  </div>
+  <canvas id="lower-shell" aria-hidden="true" hidden></canvas>
+  <footer><a href="main/index.html" target="_top">Standard view</a><p id="status" role="status"></p></footer>
+</main>
+<script src="astrion-devices.js?v=@@BUILD@@"></script>
+<script>
+  // Your TVs, tabs and shortcuts come from astrion-devices.js, which build.mjs writes from kit.config.json.
+  const KIT = window.ASTRION_KIT;
+  const kitTv = remote => KIT.tvs.find(tv => tv.remote === remote);
+  const activeTv = () => { try { return kitTv(engine.contentWindow.deviceKeyTarget?.()); } catch (e) { return undefined; } };
+  for (const { label, path } of KIT.tabs) {
+    const tab = document.createElement('button');
+    tab.type = 'button'; tab.dataset.view = path; tab.textContent = label;
+    document.getElementById('show-apps').before(tab);
+  }
+  document.getElementById('tv-live').hidden = !KIT.liveGuide;
+
+  const shell = document.getElementById('shell');
+  const screen = document.getElementById('screen');
+  const engine = document.getElementById('engine');
+  const status = document.getElementById('status');
+  const viewStatus = document.getElementById('view-status');
+  const youtubeTvPackage = 'com.google.android.youtube.tvunplugged';
+  const appleYouTubeTvApp = 'com.google.ios.youtubeunplugged';
+  const youtubeTvActivity = youtubeTvPackage + '/com.google.android.apps.youtube.tvunplugged.activity.MainActivity';
+  const youtubeLiveCommand = 'focus="$(dumpsys window | grep mCurrentFocus)"; ' +
+    'case "$focus" in *' + youtubeTvPackage + '/*) ;; *) input keyevent KEYCODE_HOME; sleep 1;; esac; ' +
+    'am start -W -a android.intent.action.VIEW -d https://tv.youtube.com/live -n ' + youtubeTvActivity;
+  const guideTargets = new Map();
+  const appleGuideTargets = new Map();
+  const appDevices = new Map();
+  const guideInProgress = new Set();
+  const guideContinuationUntil = new Map();
+  const wait = ms => new Promise(resolve => setTimeout(resolve, ms));
+
+  const appDrawer = document.getElementById('app-drawer');
+  const appDevice = document.getElementById('app-device');
+  const appSearch = document.getElementById('app-search');
+  const appResults = document.getElementById('app-results');
+  const appsStatus = document.getElementById('apps-status');
+  const appSwitcher = document.getElementById('app-switcher');
+  const knownAndroidApps = {
+    'com.google.android.youtube.tvunplugged': 'YouTube TV',
+    'com.google.android.youtube.tv': 'YouTube',
+    'com.netflix.ninja': 'Netflix',
+    'com.amazon.amazonvideo.livingroom': 'Prime Video',
+    'com.disney.disneyplus': 'Disney+',
+    'com.hulu.livingroomplus': 'Hulu',
+    'com.cbs.ott': 'Paramount+',
+    'com.peacocktv.peacockandroid': 'Peacock',
+    'com.wbd.stream': 'HBO Max',
+    'com.hbo.hbonow': 'HBO Max',
+    'com.dazn': 'DAZN',
+    'com.espn.score_center': 'ESPN',
+    'com.apple.atve.androidtv.appletv': 'Apple TV',
+    'tv.pluto.android': 'Pluto TV',
+    'com.spotify.tv.android': 'Spotify',
+    'com.plexapp.android': 'Plex',
+    'com.google.android.videos': 'Google TV',
+  };
+  let visibleApps = [];
+  let appRequest = 0;
+
+  function homeAssistant() {
+    return window.top.document.querySelector('home-assistant')?.hass;
+  }
+
+  function currentRemote() {
+    try {
+      return engine.contentWindow.deviceKeyTarget?.();
+    } catch {
+      return null;
+    }
+  }
+
+  async function showAppleSwitcher(remote, feedback) {
+    try {
+      const hass = homeAssistant();
+      if (!hass) throw new Error('Home Assistant is unavailable');
+      await hass.callService('remote', 'send_command',
+        { command: 'home', num_repeats: 2, delay_secs: 0.05 }, { entity_id: remote });
+      if (appDrawer.open) appDrawer.close();
+      feedback.textContent = '';
+    } catch {
+      feedback.textContent = 'The Apple TV did not accept the App Switcher command.';
+    }
+  }
+
+  function renderApps() {
+    const query = appSearch.value.trim().toLowerCase();
+    const buttons = visibleApps.filter(app =>
+      app.name.toLowerCase().includes(query) || app.id.toLowerCase().includes(query)
+    ).map(app => {
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.textContent = app.name;
+      button.addEventListener('click', async event => {
+        tapHaptic(event);
+        const remote = appDevice.value;
+        const device = appDevices.get(remote);
+        const hass = homeAssistant();
+        button.disabled = true;
+        try {
+          if (device.apple) {
+            await hass.callService('media_player', 'select_source',
+              { source: app.id }, { entity_id: device.player });
+          } else {
+            await hass.callService('remote', 'turn_on', { activity: app.id }, { entity_id: remote });
+          }
+          appDrawer.close();
+        } catch {
+          appsStatus.textContent = 'Could not open ' + app.name + '.';
+        } finally {
+          button.disabled = false;
+        }
+      });
+      return button;
+    });
+    appResults.replaceChildren(...buttons);
+  }
+
+  async function loadApps() {
+    const request = ++appRequest;
+    const device = appDevices.get(appDevice.value);
+    visibleApps = [];
+    renderApps();
+    appSwitcher.hidden = !device?.apple;
+    if (!device) {
+      appsStatus.textContent = 'Choose a TV to see its apps.';
+      return;
+    }
+    appsStatus.textContent = 'Loading installed apps…';
+    try {
+      const hass = homeAssistant();
+      if (!hass) throw new Error('Home Assistant is unavailable');
+      if (device.apple) {
+        const apps = hass.states[device.player]?.attributes.source_list;
+        if (!Array.isArray(apps) || !apps.length) throw new Error('Apple TV app list is unavailable');
+        visibleApps = [...new Set(apps)].map(name => ({ name, id: name }));
+      } else {
+        const marker = 'ASTRION_APPS_' + Date.now();
+        const command = 'echo ' + marker + '; cmd package query-activities --brief' +
+          ' -a android.intent.action.MAIN -c android.intent.category.LEANBACK_LAUNCHER';
+        await hass.callService('androidtv', 'adb_command', { command }, { entity_id: device.adb });
+        let result = '';
+        for (let attempt = 0; attempt < 16 && request === appRequest; attempt++) {
+          result = String(homeAssistant()?.states[device.adb]?.attributes.adb_response ?? '');
+          if (result.includes(marker)) break;
+          await wait(300);
+        }
+        if (request !== appRequest) return;
+        const packages = result.includes(marker)
+          ? [...new Set(Array.from(result.matchAll(/^\s*([a-zA-Z][\w]*(?:\.[\w]+)+)\/[\w.$]+\s*$/gm), match => match[1]))]
+          : [];
+        if (!packages.length) throw new Error('Android TV app list is unavailable');
+        visibleApps = packages.map(id => ({ id, name: knownAndroidApps[id] ?? id }));
+      }
+      visibleApps.sort((a, b) => a.name.localeCompare(b.name));
+      appsStatus.textContent = '';
+      renderApps();
+    } catch {
+      if (request === appRequest) appsStatus.textContent = 'Could not load apps. Wake the selected TV and try again.';
+    }
+  }
+
+  document.getElementById('show-apps').addEventListener('click', event => {
+    tapHaptic(event);
+    const remote = currentRemote();
+    if (appDevices.has(remote)) appDevice.value = remote;
+    appSearch.value = '';
+    appDrawer.showModal();
+    void loadApps();
+  });
+  document.getElementById('close-apps').addEventListener('click', () => appDrawer.close());
+  appDrawer.addEventListener('close', () => { appRequest++; });
+  appDevice.addEventListener('change', loadApps);
+  appSearch.addEventListener('input', renderApps);
+  appSwitcher.addEventListener('click', event => {
+    tapHaptic(event);
+    const remote = appDevice.value;
+    if (appleGuideTargets.has(remote)) void showAppleSwitcher(remote, appsStatus);
+  });
+
+  function addAppleHomeDoubleTap(container, selector) {
+    let singleTap;
+    container.addEventListener('click', event => {
+      if (!event.target.closest?.(selector)) return;
+      const remote = currentRemote();
+      if (!appleGuideTargets.has(remote)) return;
+      event.preventDefault();
+      event.stopImmediatePropagation();
+      tapHaptic(event);
+      if (singleTap?.remote === remote) {
+        clearTimeout(singleTap.timer);
+        singleTap = undefined;
+        void showAppleSwitcher(remote, viewStatus);
+        return;
+      }
+      if (singleTap) clearTimeout(singleTap.timer);
+      const timer = setTimeout(() => {
+        singleTap = undefined;
+        if (currentRemote() === remote) {
+          engine.contentWindow.runAction({
+            service: 'remote.send_command', entity: remote, data: { command: 'home' },
+          });
+        }
+      }, 330);
+      singleTap = { remote, timer };
+    }, true);
+  }
+
+  async function openAppleGuide(remote, player, feedback, channelStep) {
+    if (guideInProgress.has(remote)) return;
+    const host = window.top.document.querySelector('home-assistant');
+    const state = () => host?.hass?.states[player];
+    const inYouTubeTv = () => state()?.attributes.app_id === appleYouTubeTvApp;
+    const inPlayback = () => ['playing', 'paused', 'buffering'].includes(state()?.state);
+    const launchYouTubeTv = () => host.hass.callService('media_player', 'play_media',
+      { media_content_type: 'app', media_content_id: appleYouTubeTvApp }, { entity_id: player });
+    const send = (command, num_repeats = 1) => host.hass.callService('remote', 'send_command',
+      { command, num_repeats, delay_secs: .22 }, { entity_id: remote });
+    const guideKey = async (command, repeats = 1) => {
+      if (!inYouTubeTv()) throw new Error('YouTube TV lost focus');
+      await send(command, repeats);
+      await wait(280);
+    };
+    guideInProgress.add(remote);
+    try {
+      const continuingGuide = !channelStep && (guideContinuationUntil.get(remote) ?? 0) > Date.now();
+      if (!channelStep) guideContinuationUntil.delete(remote);
+      feedback.textContent = 'Opening YouTube TV Live…';
+      if (!channelStep || !inYouTubeTv()) {
+        if (['off', 'standby'].includes(state()?.state)) {
+          await host.hass.callService('media_player', 'turn_on', {}, { entity_id: player });
+          for (let i = 0; i < 12 && ['off', 'standby'].includes(state()?.state); i++) await wait(500);
+        }
+        // Now Playing can still report YouTube TV while the tvOS Home Screen has focus.
+        await launchYouTubeTv();
+        if (!continuingGuide) {
+          guideContinuationUntil.set(remote, Date.now() + 15000);
+          feedback.textContent = 'Tap Live Guide again once YouTube TV is on screen.';
+          return;
+        }
+        await wait(1300);
+        for (let i = 0; i < 24 && !inYouTubeTv(); i++) await wait(400);
+        if (!inYouTubeTv()) throw new Error('YouTube TV did not open');
+      }
+      if (inPlayback()) {
+        // From the player, Back returns to the Home tab. Live is one tab to the right.
+        await send('menu');
+        await wait(1500);
+        if (!inYouTubeTv()) {
+          await launchYouTubeTv();
+          feedback.textContent = 'YouTube TV reopened. Use Live Guide again from the app menu.';
+          return;
+        }
+        if (channelStep) {
+          // Back restores the guide at the current channel on this Apple TV setup.
+          await guideKey(channelStep);
+          await guideKey('select');
+          feedback.textContent = '';
+          return;
+        }
+        await guideKey('right');
+      } else if (channelStep) {
+        await guideKey(channelStep);
+        feedback.textContent = 'Press OK when the channel you want is highlighted.';
+        return;
+      } else {
+        // Move focus to Live. Playback metadata cannot confirm which element has focus.
+        for (const [command, repeats] of [['up', 5], ['left', 6], ['right', 2]]) {
+          if (inPlayback()) throw new Error('Playback resumed during guide navigation');
+          await guideKey(command, repeats);
+        }
+      }
+      feedback.textContent = 'Press OK when Live is highlighted.';
+    } catch {
+      feedback.textContent = 'Could not reach the YouTube TV Live tab. Try again in the app.';
+    } finally {
+      guideInProgress.delete(remote);
+    }
+  }
+  let hapticId = Date.now();
+  // Haptics: a heavy press on every button, and a light tick
+  // whenever a finger slides onto a different button, so the edges can be felt without looking.
+  function tapHaptic(event, kind = 'heavy') {
+    if (!event.isTrusted) return;
+    const message = { id: ++hapticId, type: 'haptic', payload: { hapticType: kind } };
+    try {
+      const host = window.top;
+      const apple = host.webkit?.messageHandlers?.externalBus;
+      if (apple) {
+        apple.postMessage(message);
+        return;
+      }
+      if (host.externalAppV2?.postMessage) {
+        host.externalAppV2.postMessage(JSON.stringify({ type: 'externalBus', payload: message }));
+        return;
+      }
+      if (host.externalApp?.externalBus) {
+        host.externalApp.externalBus(JSON.stringify(message));
+        return;
+      }
+    } catch {
+      // Browsers hosting the remote across origins may deny access to the native bridge.
+    }
+    navigator.vibrate?.(12);
+  }
+
+  const edgeTarget = el => el?.closest?.('button, a[href], [role="button"], .tile, .btn, [data-key], [id^="tile_"]') || null;
+  function attachEdgeTicks(doc) {
+    if (!doc || doc.__astrionEdgeTicks) return;
+    doc.__astrionEdgeTicks = true;
+    let last = null, down = false, lastAt = 0;
+    doc.addEventListener('pointerdown', event => {
+      if (!event.isPrimary) return;
+      down = true; last = edgeTarget(event.target);
+    }, true);
+    doc.addEventListener('pointermove', event => {
+      if (!down || !event.isPrimary) return;
+      const el = edgeTarget(doc.elementFromPoint(event.clientX, event.clientY));
+      if (el === last) return;
+      last = el;
+      const now = performance.now();
+      if (el && now - lastAt > 35) { lastAt = now; tapHaptic(event, 'selection'); }
+    }, true);
+    for (const type of ['pointerup', 'pointercancel']) doc.addEventListener(type, () => { down = false; last = null; }, true);
+  }
+  attachEdgeTicks(document);
+  setInterval(() => { try { attachEdgeTicks(engine.contentDocument); } catch (e) {} }, 1000);
+
+  function openDashboard(path) {
+    const host = window.top;
+    if (host === window) {
+      location.assign(path);
+      return;
+    }
+    try {
+      const { pathname, search, hash } = host.location;
+      host.history.pushState({ from: pathname + search + hash }, '', path);
+      host.dispatchEvent(new host.CustomEvent('location-changed', {
+        bubbles: true, composed: true, detail: { replace: false },
+      }));
+    } catch {
+      window.open(path, '_blank', 'noopener');
+    }
+  }
+  for (const tab of document.querySelectorAll('.views [data-view]')) {
+    tab.addEventListener('click', event => {
+      tapHaptic(event);
+      openDashboard(tab.dataset.view);
+    });
+  }
+  document.querySelector('.views').addEventListener('contextmenu', event => event.preventDefault());
+
+  function drawLowerShell() {
+    const canvas = document.getElementById('lower-shell');
+    const width = shell.naturalWidth;
+    const row = shell.naturalHeight - 1;
+    if (!width || row < 0) return;
+    const height = Math.round(width * .13);
+    const radius = Math.round(width * .08);
+    const rail = Math.round(width * .035);
+    const rim = Math.max(1, Math.round(width * .005));
+    canvas.width = width;
+    canvas.height = height;
+    const context = canvas.getContext('2d');
+    // Continue the stock image's last row. Move both rails inward as the base rounds off.
+    for (let y = 0; y < height; y++) {
+      const curve = Math.max(0, y - height + radius + 1);
+      const inset = Math.round(radius - Math.sqrt(radius ** 2 - curve ** 2));
+      context.drawImage(shell, 0, row, rail, 1, inset, y, rail, 1);
+      context.drawImage(shell, rail, row, width - 2 * rail, 1,
+        inset + rail, y, width - 2 * (inset + rail), 1);
+      context.drawImage(shell, width - rail, row, rail, 1, width - inset - rail, y, rail, 1);
+      if (y >= height - rim) {
+        const finish = context.createLinearGradient(inset, 0, width - inset, 0);
+        finish.addColorStop(0, '#727277');
+        finish.addColorStop(.14, '#89898d');
+        finish.addColorStop(.6, '#4a4a4e');
+        finish.addColorStop(1, '#262629');
+        context.fillStyle = finish;
+        context.fillRect(inset + rail / 2, y, width - 2 * inset - rail, 1);
+      }
+    }
+    canvas.hidden = false;
+  }
+
+  function addPressFeedback(button) {
+    let started = 0;
+    let release;
+    function begin() {
+      clearTimeout(release);
+      started = performance.now();
+      button.dataset.pressed = '';
+    }
+    function end() {
+      clearTimeout(release);
+      release = setTimeout(() => delete button.dataset.pressed,
+        Math.max(0, 145 - (performance.now() - started)));
+    }
+    button.addEventListener('pointerdown', event => {
+      if (event.isPrimary && event.button === 0) begin();
+    });
+    for (const type of ['pointerup', 'pointercancel', 'pointerleave', 'blur']) {
+      button.addEventListener(type, end);
+    }
+    button.addEventListener('contextmenu', event => event.preventDefault());
+    button.addEventListener('keydown', event => {
+      if (!event.repeat && (event.key === 'Enter' || event.key === ' ')) begin();
+    });
+    button.addEventListener('keyup', event => {
+      if (event.key === 'Enter' || event.key === ' ') end();
+    });
+    button.addEventListener('click', event => {
+      tapHaptic(event);
+      if (!button.hasAttribute('data-pressed')) {
+        begin();
+        end();
+      }
+    });
+  }
+
+  // Google TV remotes (Android TV Remote connection): long-press Home like the real remote.
+  const googleRemotes = new Set(KIT.tvs.filter(tv => tv.type === 'android_tv').map(tv => tv.remote));
+  function stopGoogleScrub() {
+    const frame = engine.contentWindow;
+    const scrub = activeTv()?.scrub;
+    if (!scrub) return;
+    if (frame?.hass?.states?.[scrub]?.state === 'off') return;
+    frame?.runAction?.({ service: 'script.turn_off', entity: scrub });
+  }
+  function addGoogleHomeHold(container, selector) {
+    let timer, fired;
+    container.addEventListener('pointerdown', event => {
+      if (!event.isPrimary || event.button !== 0 || !event.target.closest?.(selector)) return;
+      const device = engine.contentWindow.deviceKeyTarget?.();
+      if (!googleRemotes.has(device)) return;
+      fired = false;
+      clearTimeout(timer);
+      timer = setTimeout(() => {
+        fired = true;
+        tapHaptic(event, 'heavy');
+        engine.contentWindow.runAction({ service: 'remote.send_command', entity: device, data: { command: 'HOME', hold_secs: 1 } });
+      }, 550);
+    }, true);
+    for (const type of ['pointerup', 'pointercancel', 'pointerleave']) container.addEventListener(type, () => clearTimeout(timer), true);
+    container.addEventListener('click', event => {
+      if (fired && event.target.closest?.(selector)) {
+        fired = false;
+        event.preventDefault();
+        event.stopImmediatePropagation();
+      }
+    }, true);
+  }
+  function addSelectHold(container, selector) {
+    let down;
+    let consumed;
+    const findButton = event => event.target.closest?.(selector);
+    container.addEventListener('pointerdown', event => {
+      if (!event.isPrimary || event.button !== 0) return;
+      consumed = undefined;
+      const button = findButton(event);
+      down = button && { button, id: event.pointerId, at: performance.now(), x: event.clientX, y: event.clientY };
+    }, true);
+    container.addEventListener('pointercancel', () => { down = undefined; }, true);
+    container.addEventListener('pointerup', event => {
+      const held = down;
+      down = undefined;
+      if (!held || held.id !== event.pointerId || held.button !== findButton(event) ||
+          performance.now() - held.at < 550 ||
+          Math.hypot(event.clientX - held.x, event.clientY - held.y) > 12) return;
+      const frame = engine.contentWindow;
+      if (!engine.contentDocument?.getElementById('auth')?.classList.contains('hidden')) return;
+      const device = frame.deviceKeyTarget?.();
+      const command = appleGuideTargets.has(device) ? 'select'
+        : (guideTargets.has(device) || googleRemotes.has(device)) ? 'DPAD_CENTER' : null;
+      if (!command || !frame.runAction) return;
+      consumed = { button: held.button, at: performance.now() };
+      tapHaptic(event, 'heavy');
+      frame.runAction({ service: 'remote.send_command', entity: device, data: { command, hold_secs: 1 } });
+    }, true);
+    container.addEventListener('click', event => {
+      if (!consumed || consumed.button !== findButton(event) ||
+          performance.now() - consumed.at > 900 || event.detail === 0) return;
+      consumed = undefined;
+      event.preventDefault();
+      event.stopImmediatePropagation();
+    }, true);
+    container.addEventListener('contextmenu', event => {
+      if (findButton(event)) event.preventDefault();
+    }, true);
+  }
+  // The four coloured keys. Each job comes from "colorKeys" in kit.config.json.
+  const sendKey = (tv, command, data) => ({ service: 'remote.send_command', entity: tv.remote, data: { command, ...data } });
+  const appleTv = tv => tv.type === 'apple_tv';
+  const colorJobs = {
+    last_app: { label: 'Last app', action: tv => ({ service: 'script.turn_on', entity: 'script.astrion_' + tv.key + '_last_app' }) },
+    next_episode: { label: 'Next ep', action: tv => sendKey(tv, appleTv(tv) ? 'next' : 'MEDIA_NEXT') },
+    subtitles: { label: 'Subtitles', works: tv => !!tv.adb, instead: 'app_switcher', action: tv => ({ service: 'input_boolean.toggle', entity: 'input_boolean.astrion_' + tv.key + '_subtitles' }) },
+    sleep: { label: 'Sleep', action: tv => ({ service: 'script.turn_on', entity: 'script.astrion_' + tv.key + '_sleep' }) },
+    app_switcher: { label: 'Apps', works: appleTv, instead: 'quick_settings', action: tv => sendKey(tv, 'home', { num_repeats: 2, delay_secs: 0.05 }) },
+    quick_settings: { label: 'Settings', action: tv => appleTv(tv) ? sendKey(tv, 'control_center') : sendKey(tv, 'HOME', { hold_secs: 1 }) },
+    rewind: { label: 'Rewind', press: 'rew' }, play_pause: { label: 'Play', press: 'playpause' }, forward: { label: 'Forward', press: 'ffw' },
+  };
+  function colorJob(key) {
+    const chosen = KIT.colorKeys[key], tv = activeTv();
+    if (!chosen) return null;
+    if (typeof chosen === 'object') return { label: chosen.label, action: () => ({ service: 'homeassistant.turn_on', entity: chosen.run }) };
+    let job = colorJobs[chosen];
+    for (let i = 0; tv && job.works && !job.works(tv) && i < 3; i++) job = colorJobs[job.instead];
+    return job;
+  }
+  function pressColor(key) {
+    const job = colorJob(key), tv = activeTv();
+    if (!job) { status.textContent = 'This key has no job yet.'; return; }
+    if (job.press) { const [, k, ...rest] = commands[job.press]; press(job.press, k, rest); return; }
+    if (!tv) { status.textContent = 'Choose a TV first.'; return; }
+    status.textContent = '';
+    engine.contentWindow.runAction(job.action(tv));
+    setTimeout(colorCaptions, 600);
+  }
+  function colorCaptions() {
+    const tv = activeTv(), timer = tv && homeAssistant()?.states?.['timer.astrion_' + tv.key + '_sleep'];
+    for (const key of ['red', 'green', 'blue', 'yellow']) {
+      const button = document.querySelector('.hotspot[data-key="' + key + '"]');
+      if (!button) continue;
+      const job = colorJob(key);
+      let text = job?.label || '';
+      if (job === colorJobs.sleep && timer?.state === 'active') {
+        const [h, m] = (timer.attributes.duration || '0:0').split(':').map(Number);
+        text = 'Sleep ' + (h * 60 + m);
+      }
+      if (button.dataset.caption !== text) { button.dataset.caption = text; button.title = text; button.setAttribute('aria-label', text || key); }
+    }
+  }
+  setInterval(colorCaptions, 1000);
+  const commands = {
+    back: ['Back', '['], home: ['Harmonium Home', 'F1'], power: ['Power', 'p'],
+    vol_up: ['Volume up', '+'], vol_down: ['Volume down', '-'], mute: ['Mute', 'm'],
+    up: ['Up', 'ArrowUp'], down: ['Down', 'ArrowDown'],
+    left: ['Left', 'ArrowLeft'], right: ['Right', 'ArrowRight'], select: ['Select', 'Enter'],
+    ch_up: ['Channel up or page up', null, 'channel_plus', 'page_up'],
+    ch_down: ['Channel down or page down', null, 'channel_minus', 'page_down'],
+    menu: ['Guide', null, 'guide'],
+    red: ['Rewind or skip back', null, 'rewind', 'skip_back'],
+    green: ['Play or pause', null, 'play_pause'],
+    blue: ['Fast-forward or skip forward', null, 'fast_forward', 'skip_forward'],
+    yellow: ['Quick Settings or Control Center', null, 'quick_settings', 'control_center'],
+    info: ['Info', null, 'info'],
+    rew: ['Rewind or skip back', null, 'rewind', 'skip_back'],
+    playpause: ['Play or pause', null, 'play_pause'],
+    ffw: ['Fast-forward or skip forward', null, 'fast_forward', 'skip_forward']
+  };
+  const shortcuts = {
+    light: ['Lights', KIT.shortcuts.light], cover: ['Covers', KIT.shortcuts.cover],
+    music: ['Music', KIT.shortcuts.music], climate: ['Climate', KIT.shortcuts.climate],
+    voice: ['Home Assistant Assist', '/home/overview?conversation=1'],
+  };
+
+  // App keys: open the app on the active Android TV device.
+  const apps = {
+    app_hbomax: ['HBO Max', 'com.wbd.stream'],
+    app_youtubetv: ['YouTube TV', 'com.google.android.youtube.tvunplugged'],
+    app_netflix: ['Netflix', 'com.netflix.ninja'],
+    app_vidhub: ['VidHub', 'com.oumi.utility.media.hub'],
+    app_paramountplus: ['Paramount+', 'com.cbs.ott'],
+    app_youtube: ['YouTube', 'com.google.android.youtube.tv'],
+    app_plex: ['Plex', 'com.plexapp.android'],
+    app_dazn: ['DAZN', 'com.dazn'],
+    app_appletv: ['Apple TV', 'com.apple.atve.androidtv.appletv'],
+    app_spotify: ['Spotify', 'com.spotify.tv.android'],
+    app_peacock: ['Peacock', 'com.peacocktv.peacockandroid'],
+    app_instagram: ['Instagram', 'com.instagram.airwave'],
+    app_hulu: ['Hulu', 'com.hulu.livingroomplus'],
+    app_disneyplus: ['Disney+', 'com.disney.disneyplus'],
+    app_primevideo: ['Prime Video', 'com.amazon.amazonvideo.livingroom'],
+    app_espn: ['ESPN', 'com.espn.score_center'],
+  };
+  if (KIT.appKeys) for (const [key, value] of Object.entries(KIT.appKeys)) apps[key] = value;
+  function launchApp(pkg, name) {
+    const frame = engine.contentWindow;
+    const tv = activeTv();
+    if (!tv) { status.textContent = 'Choose a TV first.'; return; }
+    if (pkg === 'com.apple.atve.androidtv.appletv' && tv.appleTvApp) pkg = tv.appleTvApp;
+    status.textContent = '';
+    if (tv.type === 'apple_tv') {
+      const source = name === 'Apple TV' ? 'TV' : name;
+      frame.runAction({ service: 'media_player.select_source', entity: tv.player, data: { source } });
+    } else if (tv.adb) {
+      // Some boxes reject Home Assistant's app-link launch; ADB works on all of them.
+      frame.runAction({ service: 'androidtv.adb_command', entity: tv.adb,
+        data: { command: 'monkey -p ' + pkg + ' -c android.intent.category.LEANBACK_LAUNCHER 1' } });
+    } else {
+      frame.runAction({ service: 'remote.turn_on', entity: tv.remote, data: { activity: pkg } });
+    }
+    viewStatus.textContent = 'Opening ' + name + '…';
+    setTimeout(() => { if (viewStatus.textContent === 'Opening ' + name + '…') viewStatus.textContent = ''; }, 2500);
+  }
+
+  // Now Playing tap: resume or pause what the tile shows (Spotify included).
+  function wireNowPlayingTap() {
+    const page = engine.contentDocument;
+    if (!page || page.__astrionNpTap) return;
+    page.__astrionNpTap = true;
+    page.addEventListener('click', event => {
+      if (!event.target.closest?.('#tile_now_playing') || event.target.closest?.('.np-pick, .np-picklist')) return;
+      event.stopPropagation();
+      tapHaptic(event);
+      const tv = activeTv();
+      if (!tv) return;
+      engine.contentWindow.runAction(tv.tap
+        ? { service: 'script.turn_on', entity: tv.tap }
+        : { service: 'media_player.media_play_pause', entity: tv.player });
+    }, true);
+  }
+  engine.addEventListener('load', wireNowPlayingTap);
+  setInterval(wireNowPlayingTap, 2000);
+
+  // Game art: Home Assistant sends a split team-color SVG whose logos
+  // are links; an <img> won't load linked images, so inline them here as data URLs.
+  const gameArtCache = {};
+  async function logoData(url) {
+    if (!gameArtCache[url]) gameArtCache[url] = fetch(url).then(r => r.blob()).then(b => new Promise(ok => {
+      const fr = new FileReader(); fr.onload = () => ok(fr.result); fr.readAsDataURL(b);
+    }));
+    return gameArtCache[url];
+  }
+  const chanLogoFiles = KIT.channelLogos || {};
+  function openNetflixPicker(doc, tile) {
+    tile.querySelector('.np-picklist')?.remove();
+    const box = doc.createElement('div'); box.className = 'np-picklist';
+    box.innerHTML = '<div class="np-pl-h"><span>Today on Netflix</span><span class="np-pl-x">Close</span></div><div class="np-pl-body" style="color:#aaa;font:13px system-ui;padding:6px">Loading…</div>';
+    box.addEventListener('click', ev => { ev.stopPropagation(); if (ev.target.closest('.np-pl-x')) box.remove(); });
+    tile.appendChild(box);
+    const w = engine.contentWindow;
+    let done = false;
+    const fail = msg => { if (!done) { done = true; box.querySelector('.np-pl-body').textContent = msg; } };
+    setTimeout(() => fail('Netflix history did not load. Try again.'), 25000);
+    w.callServiceResp('script', 'astrion_netflix_today', {}, undefined, res => {
+      if (done) return; done = true;
+      const items = res?.result?.response?.items || (res?.result?.response?.titles || []).map(t => ({ text: t, label: t }));
+      const titles = items.map(i => i.text);
+      const body = box.querySelector('.np-pl-body'); body.textContent = ''; body.removeAttribute('style');
+      if (!titles.length) { body.style.cssText = 'color:#aaa;font:13px system-ui;padding:6px'; body.textContent = 'Nothing in today\'s Netflix history yet.'; return; }
+      items.forEach(({ text: t, label }) => {
+        const b = doc.createElement('button'); b.className = 'np-pl-i'; b.type = 'button';
+        b.textContent = label || t;
+        b.addEventListener('click', ev => {
+          ev.stopPropagation(); tapHaptic(ev);
+          w.callServiceResp('script', 'astrion_' + activeTv()?.key + '_netflix_pick', { text: t }, undefined, () => {});
+          box.remove();
+        });
+        body.appendChild(b);
+      });
+    });
+  }
+
+  function loadImg(src) { return new Promise((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = no; i.src = src; }); }
+  // Logo that blends into its own half (e.g. green Jets on green): white oval behind it, like the TV guide.
+  async function logoBacking(dataUrl, fill, x, y, w, h) {
+    const im = await loadImg(dataUrl), c = document.createElement('canvas'); c.width = 120; c.height = 120;
+    const g = c.getContext('2d'); const s = Math.min(120 / im.width, 120 / im.height);
+    g.drawImage(im, 0, 0, im.width * s, im.height * s);
+    const px = g.getImageData(0, 0, 120, 120).data, f = [1, 3, 5].map(i => parseInt(fill.substr(i, 2), 16));
+    let n = 0, near = 0, x0 = 120, x1 = 0, y0 = 120, y1 = 0;
+    for (let i = 0; i < px.length; i += 4) if (px[i + 3] > 128) {
+      n++; const d = Math.abs(px[i] - f[0]) + Math.abs(px[i + 1] - f[1]) + Math.abs(px[i + 2] - f[2]); if (d < 120) near++;
+      const p = i / 4, xx = p % 120, yy = Math.floor(p / 120); x0 = Math.min(x0, xx); x1 = Math.max(x1, xx); y0 = Math.min(y0, yy); y1 = Math.max(y1, yy);
+    }
+    if (!n || near / n < 0.4) return '';
+    const sw = w / Math.max(im.width * s, im.height * s) * (im.width * s) / (im.width * s), k = w / 120;
+    const ox = x + (w - im.width * s * k) / 2, oy = y + (h - im.height * s * k) / 2;
+    const cx = ox + (x0 + x1) / 2 * k, cy = oy + (y0 + y1) / 2 * k, rx = (x1 - x0) / 2 * k * 1.18 + 6, ry = (y1 - y0) / 2 * k * 1.25 + 10;
+    return `<ellipse cx='${cx}' cy='${cy}' rx='${rx}' ry='${ry}' fill='#ffffff'/>`;
+  }
+  // Show/movie art: posters and square art are cropped badly by the wide tile.
+  // Compose a tile-shaped picture: blurred, darkened fill plus the whole artwork on the right.
+  async function fitArt(src) {
+    const data = await logoData(src), im = await loadImg(data);
+    if (im.width / im.height >= 1.7) return '';
+    const W = 640, H = 300, c = document.createElement('canvas'); c.width = W; c.height = H;
+    const g = c.getContext('2d'), cover = Math.max(W / im.width, H / im.height);
+    g.filter = 'blur(16px) brightness(0.55)';
+    g.drawImage(im, (W - im.width * cover) / 2, (H - im.height * cover) / 2, im.width * cover, im.height * cover);
+    g.filter = 'none';
+    const fit = H / im.height, w = im.width * fit;
+    g.shadowColor = 'rgba(0,0,0,.6)'; g.shadowBlur = 18;
+    g.drawImage(im, W - w, 0, w, H);
+    return c.toDataURL('image/jpeg', 0.88);
+  }
+  // Spotify: the artist's wide picture from TheAudioDB, else a blur of the cover;
+  // a small cover on the right. (A TV screenshot was tried and dropped: it caught the app's menus.)
+  async function musicArt(src) {
+    const [cover, frag] = src.split('#astrionmusic');
+    const key = 'astrionmusic2:' + cover;
+    try { const hit = localStorage.getItem(key); if (hit) return hit; } catch (e) {}
+    const q = new URLSearchParams(frag.replace(/^&/, ''));
+    const W = 640, H = 300, c = document.createElement('canvas'); c.width = W; c.height = H;
+    const g = c.getContext('2d');
+    const coverIm = await loadImg(await logoData(cover));
+    let bgDone = false;
+    const tv = '';
+    const fan = q.get('fan');
+    if (!bgDone && fan) {
+      try {
+        const im = await loadImg(await logoData(fan)), s = Math.max(W / im.width, H / im.height);
+        g.filter = 'brightness(0.7)'; g.drawImage(im, (W - im.width * s) / 2, (H - im.height * s) / 2, im.width * s, im.height * s); g.filter = 'none';
+        bgDone = true;
+      } catch (e) {}
+    }
+    if (!bgDone) {
+      const s = Math.max(W / coverIm.width, H / coverIm.height);
+      g.filter = 'blur(16px) brightness(0.55)';
+      g.drawImage(coverIm, (W - coverIm.width * s) / 2, (H - coverIm.height * s) / 2, coverIm.width * s, coverIm.height * s);
+      g.filter = 'none';
+    }
+    const shade = g.createLinearGradient(0, 0, W, 0);
+    shade.addColorStop(0, 'rgba(0,0,0,.72)'); shade.addColorStop(0.55, 'rgba(0,0,0,.25)'); shade.addColorStop(1, 'rgba(0,0,0,0)');
+    g.fillStyle = shade; g.fillRect(0, 0, W, H);
+    const S = 132, x = W - S - 26, y = (H - S) / 2;
+    g.shadowColor = 'rgba(0,0,0,.7)'; g.shadowBlur = 20;
+    g.drawImage(coverIm, x, y, S, S);
+    const out = c.toDataURL('image/jpeg', 0.86);
+    try { localStorage.setItem(key, out); } catch (e) {}
+    return out;
+  }
+  async function inlineGameArt() {
+    const page = engine.contentDocument;
+    for (const img of page?.querySelectorAll?.('.npimg') || []) {
+      const src = img.getAttribute('src') || '';
+      const svgSrc = src.startsWith('data:image/svg+xml,') ? decodeURIComponent(src.slice(19)) : '';
+      const isGame = svgSrc.includes("data-astrion='game'"), isChan = svgSrc.includes("data-astrion='chan'");
+      img.style.webkitMaskImage = img.style.maskImage = (isGame || isChan || img.dataset.astrionMusic === '1') ? 'none' : '';
+      // Dolby badges go bottom-left while a picture fills the right side.
+      const badges = img.closest('.tile')?.querySelector('.np-badges');
+      if (badges) {
+        const hasArt = !!src && img.style.display !== 'none' && img.offsetWidth > 0;
+        badges.style.left = hasArt ? '12px' : ''; badges.style.right = hasArt ? 'auto' : '';
+      }
+      if (img.dataset.astrionFrom === src) continue;
+      if (isChan) {
+        // Channel card: swap the channel-name text for the channel's logo when we have one.
+        img.dataset.astrionFrom = src;
+        const name = (svgSrc.match(/data-ch='([^']*)'/) || [])[1] || '';
+        const key = name.toLowerCase().replace(/&amp;/g, 'and').replace(/&/g, 'and').replace(/\+/g, 'plus').replace(/[^a-z0-9]/g, '');
+        const file = chanLogoFiles[key] || chanLogoFiles[key.replace(/[0-9]+$/, '')] ;
+        if (file) logoData(file).then(data => loadImg(data).then(im => {
+          const s = Math.min(230 / im.width, 130 / im.height), w = im.width * s, h = im.height * s;
+          const svg = svgSrc.replace(/<text[\s\S]*<\/text>/, `<image href='${data}' x='${505 - w / 2}' y='${150 - h / 2}' width='${w}' height='${h}'/>`);
+          const out = 'data:image/svg+xml,' + encodeURIComponent(svg);
+          if (img.dataset.astrionFrom === src) { img.dataset.astrionFrom = out; img.src = out; }
+        })).catch(() => {});
+        continue;
+      }
+      if (!isGame && !isChan && src.includes('#astrionmusic')) {
+        // Spotify: the artist's wide photo (TheAudioDB) fills the tile, with a small
+        // album cover on top. Layered with CSS because TheAudioDB's images can't be redrawn on a canvas.
+        const [cover, frag] = src.split('#astrionmusic');
+        const fan = new URLSearchParams(frag.replace(/^&/, '')).get('fan') || '';
+        const wrap = img.parentElement;
+        let cv = wrap.querySelector('img.np-cover');
+        if (!cv) { cv = img.ownerDocument.createElement('img'); cv.className = 'np-cover'; wrap.appendChild(cv); }
+        let shade = wrap.querySelector('.np-shade');
+        if (!shade) { shade = img.ownerDocument.createElement('div'); shade.className = 'np-shade'; wrap.insertBefore(shade, cv); }
+        cv.src = cover; cv.style.display = ''; shade.style.display = '';
+        img.dataset.astrionMusic = '1';
+        img.style.webkitMaskImage = img.style.maskImage = 'none';
+        // Artist photos are 16:9 and the tile is wider: keep the top of the photo (heads), not the middle.
+        if (fan) { img.dataset.astrionFrom = fan; img.src = fan; img.style.filter = 'brightness(.8)'; img.style.objectPosition = '50% 15%'; }
+        else { img.dataset.astrionFrom = src; img.style.filter = 'blur(14px) brightness(.55)'; img.src = cover; img.dataset.astrionFrom = cover; }
+        continue;
+      }
+      if (img.dataset.astrionMusic === '1' && !src.includes('#astrionmusic') && img.dataset.astrionFrom !== src) {
+        const wrap = img.parentElement;
+        wrap.querySelector('img.np-cover')?.style.setProperty('display', 'none');
+        wrap.querySelector('.np-shade')?.style.setProperty('display', 'none');
+        img.style.filter = ''; img.style.objectPosition = ''; img.dataset.astrionMusic = '';
+      }
+      if (!isGame && !isChan) {
+        if (!/^https?:/.test(src) && !src.startsWith('/')) continue;
+        img.dataset.astrionFrom = src; img.dataset.astrionMusic = '';
+        fitArt(src).then(out => { if (out && img.dataset.astrionFrom === src) { img.dataset.astrionFrom = out; img.src = out; } })
+          .catch(() => {});
+        continue;
+      }
+      let svg = decodeURIComponent(src.slice(19));
+      img.dataset.astrionFrom = src;
+      try {
+        const fills = [...svg.matchAll(/fill='(#[0-9a-fA-F]{6})'/g)].map(m => m[1]);
+        const imgs = [...svg.matchAll(/<image href='(https:[^']+|\/local\/[^']+)' x='([\d.]+)' y='([\d.]+)' width='([\d.]+)' height='([\d.]+)'\/>/g)];
+        for (const [k, m] of imgs.entries()) {
+          const data = await logoData(m[1]);
+          const back = (isGame && fills[k]) ? await logoBacking(data, fills[k], +m[2], +m[3], +m[4], +m[5]) : '';
+          svg = svg.replace(m[0], back + m[0].replace(m[1], data));
+        }
+        const out = 'data:image/svg+xml,' + encodeURIComponent(svg);
+        if (img.dataset.astrionFrom === src) { img.dataset.astrionFrom = out; img.src = out; }
+      } catch (e) { img.dataset.astrionFrom = ''; }
+    }
+  }
+  setInterval(inlineGameArt, 400);
+
+  function place(element, {x, y, w, h}) {
+    Object.assign(element.style, { left: x + '%', top: y + '%', width: w + '%', height: h + '%' });
+  }
+
+  function press(logical, key, candidates, feedback = status) {
+    const page = engine.contentDocument;
+    const frame = engine.contentWindow;
+    if (!page?.body || page.readyState !== 'complete') {
+      feedback.textContent = 'Wait for the Harmonium screen to load.';
+      return;
+    }
+    feedback.textContent = '';
+    viewStatus.textContent = '';
+    try {
+      if (!page.getElementById('auth')?.classList.contains('hidden')) {
+        feedback.textContent = 'Connect Harmonium on the remote screen first.';
+        return;
+      }
+      const device = frame.deviceKeyTarget?.();
+      if (KIT.liveGuide && (logical === 'ch_up' || logical === 'ch_down') && appleGuideTargets.has(device)) {
+        void openAppleGuide(device, appleGuideTargets.get(device), viewStatus,
+          logical === 'ch_up' ? 'up' : 'down');
+        return;
+      }
+      if (logical === 'menu') {
+        const adbTarget = guideTargets.get(device);
+        if (adbTarget) {
+          frame.runAction({
+            service: 'androidtv.adb_command', entity: adbTarget, data: { command: youtubeLiveCommand },
+          });
+        } else if (KIT.liveGuide && appleGuideTargets.has(device)) {
+          void openAppleGuide(device, appleGuideTargets.get(device), feedback);
+        } else if (device && frame.boundButtons?.().menu && frame.runAction) {
+          // Guide key: devices without a registered YouTube TV
+          // target use their screen's own Guide binding.
+          frame.runAction(frame.boundButtons().menu);
+        } else {
+          feedback.textContent = device
+            ? 'YouTube TV Live is unavailable for the selected device.'
+            : 'Choose a device under TV Remotes first.';
+        }
+        return;
+      }
+      const tiles = frame.tiles?.() ?? [];
+      // Rewind/fast-forward keys: a screen's own hold binding wins (scrub, not skip).
+      // Rewind/fast-forward: the screen's own binding wins (step, not skip episodes).
+      const own = (logical === 'rew' || logical === 'ffw' || logical === 'playpause') ? frame.boundButtons?.()[logical] ?? (logical === 'playpause' ? frame.boundButtons?.().play_pause : undefined) : undefined;
+      const action = own ?? candidates.map(id => tiles.find(tile => tile.id === id)?.action).find(Boolean)
+        ?? (device ? frame.boundButtons?.()[logical] : undefined);
+      if (action && frame.runAction) {
+        frame.runAction(action);
+        return;
+      }
+      if (!key) {
+        feedback.textContent = device
+          ? 'This control is unavailable for the selected device.'
+          : 'Choose a device under TV Remotes first.';
+        return;
+      }
+      const options = { key, code: key, bubbles: true, cancelable: true };
+      for (const type of ['keydown', 'keyup']) {
+        page.body.dispatchEvent(new frame.KeyboardEvent(type, options));
+      }
+    } catch {
+      feedback.textContent = 'The remote screen is still connecting. Try again in a moment.';
+    }
+  }
+
+  document.getElementById('tv-live').addEventListener('click', event => {
+    tapHaptic(event);
+    press('menu', null, ['guide'], viewStatus);
+  });
+  engine.addEventListener('load', () => {
+    viewStatus.textContent = '';
+    const page = engine.contentDocument;
+    if (!page?.head || page.getElementById('astrion-pad-layout')) return;
+    addSelectHold(page, '.dp-pad .ok[data-cmd="select"]');
+    addAppleHomeDoubleTap(page, '.dp-corners [data-cmd="home"]');
+    addGoogleHomeHold(page, '.dp-corners [data-cmd="home"]');
+    page.addEventListener('click', event => {
+      const key = event.target.closest?.('.dp-side [data-cmd="ch_up"], .dp-side [data-cmd="ch_down"]');
+      if (!key || !KIT.liveGuide || !appleGuideTargets.has(engine.contentWindow.deviceKeyTarget?.())) return;
+      event.preventDefault();
+      event.stopImmediatePropagation();
+      tapHaptic(event);
+      press(key.dataset.cmd, null, []);
+    }, true);
+    const style = page.createElement('style');
+    style.id = 'astrion-pad-layout';
+    // Reserve full-width columns for both rockers before sizing the circular pad.
+    style.textContent = `
+      .tile.wgt-dpad .dp-wrap {
+        display: grid;
+        grid-template-columns: 46px minmax(0, 1fr) 46px;
+        gap: 6px;
+        margin-inline: -5px;
+      }
+      .tile.wgt-dpad .dp-mid { min-width: 0; }
+      .tile.wgt-dpad .dp-pad { width: min(212px, 100%); height: auto; aspect-ratio: 1; }
+      .tile.wgt-dpad .dp-pad .lf { left: 0; }
+      .tile.wgt-dpad .dp-pad .rt { right: 0; }
+    `;
+    page.head.append(style);
+  });
+  // Recently watched row: the engine draws recent_top as ordinary grid
+  // tiles; move them into one side-scrolling strip. Keeps both scroll positions when the list redraws.
+  (function () {
+    const PRE = 'tile_recent_top_';
+    let seen = null, screen = null, top = 0, left = {};
+    const now = () => { try { return engine.contentWindow.eval("typeof S !== 'undefined' && S.screen") || ''; } catch (e) { return ''; } };
+    function wrap(doc) {
+      const grid = doc.getElementById('grid'); if (!grid) return;
+      const cur = now(), same = cur === screen, oldTop = top;
+      const loose = [...grid.querySelectorAll('[id^="' + PRE + '"]')].filter(el => !el.closest('.astrion-strip'));
+      if (!same) { screen = cur; top = 0; }
+      if (!loose.length) return;
+      const strip = doc.createElement('div'); strip.className = 'astrion-strip';
+      loose[0].before(strip); strip.append(...loose);
+      strip.scrollLeft = left[cur] || 0;
+      strip.addEventListener('scroll', () => { left[cur] = strip.scrollLeft; }, { passive: true });
+      // the D-pad cursor pulls its poster into view
+      new MutationObserver(() => {
+        const f = strip.querySelector('.tile.focused'); if (!f || f === strip._f) return; strip._f = f;
+        const a = f.offsetLeft - strip.offsetLeft, b = a + f.offsetWidth;
+        if (a < strip.scrollLeft) strip.scrollLeft = a - 6;
+        else if (b > strip.scrollLeft + strip.clientWidth) strip.scrollLeft = b - strip.clientWidth + 6;
+      }).observe(strip, { attributes: true, attributeFilter: ['class'], subtree: true });
+      // a list update redraws the page from the top; put it back
+      if (same && oldTop > 0) { grid.scrollTop = oldTop; top = oldTop; }
+    }
+    function attach() {
+      const doc = engine.contentDocument, grid = doc && doc.getElementById('grid');
+      if (!doc || !doc.head || !grid || seen === doc) return;
+      seen = doc; screen = null; top = 0;
+      const css = doc.createElement('style');
+      css.textContent = `
+        .astrion-strip { grid-column: 1 / -1; min-width: 0; max-width: 100%; display: flex; gap: 10px; padding: 3px;
+          margin: -3px; overflow-x: auto; overflow-y: hidden; touch-action: pan-x pan-y; scrollbar-width: none;
+          overscroll-behavior-x: contain; -webkit-overflow-scrolling: touch; }
+        .astrion-strip::-webkit-scrollbar { display: none; }
+        .astrion-strip > .tile { flex: 0 0 46%; width: 46%; min-width: 0; box-sizing: border-box; }
+        .astrion-strip > .tile.photo .top { right: 10px; }
+        .astrion-strip > .tile.photo .lbl { white-space: normal; line-height: 1.2; }`;
+      doc.head.append(css);
+      grid.addEventListener('scroll', () => { if (now() === screen) top = grid.scrollTop; }, { passive: true });
+      // swiping the row must not count as the edge swipe that leaves the page
+      engine.contentWindow.addEventListener('pointerdown', e => {
+        if (e.target.closest?.('.astrion-strip')) e.stopImmediatePropagation();
+      }, true);
+      let queued = false;
+      new MutationObserver(() => {
+        if (queued) return; queued = true;
+        queueMicrotask(() => { queued = false; try { wrap(doc); } catch (e) {} });
+      }).observe(grid, { childList: true, subtree: true });
+      wrap(doc);
+    }
+    engine.addEventListener('load', attach);
+    setInterval(() => { try { attach(); } catch (e) {} }, 1000);
+  })();
+
+  // Swipe pad: a touch surface under Now Playing on every Google TV screen, with Back and Home under it.
+  // Slide a finger to move (one step per stretch of travel, so a long slide keeps moving), tap to select.
+  (function () {
+    // Google TV screens only: their remote takes DPAD_ commands, which can be sent quickly one after another.
+    const padFor = () => {
+      try {
+        const c = JSON.parse(engine.contentWindow.eval("typeof screenOf === 'function' && typeof S !== 'undefined' ? JSON.stringify((screenOf(S.screen) || {}).context || null) : 'null'"));
+        return c && c.dpad && c.dpad_commands && c.dpad_commands.select === 'DPAD_CENTER' ? c.dpad : null;
+      } catch (e) { return null; }
+    };
+    const STEP = 46, TAP = 10;
+    let seen = null;
+    function send(remote, command) {
+      const hass = homeAssistant();
+      if (hass) return hass.callService('remote', 'send_command', { command }, { entity_id: remote }).catch(() => {});
+      try { engine.contentWindow.callService('remote', 'send_command', { command }, remote); } catch (e) {}
+    }
+    function makePad(doc, remote) {
+      const pad = doc.createElement('div');
+      pad.className = 'bob-swipe'; pad.id = 'bob-swipe'; pad.dataset.remote = remote;
+      pad.innerHTML = '<span class="bob-swipe-hint">Swipe to move · tap to select</span><span class="bob-swipe-dot"></span>';
+      const dot = pad.querySelector('.bob-swipe-dot');
+      let sx = 0, sy = 0, ax = 0, ay = 0, moved = false, id = null;
+      // Hold to keep going: after a step, keeping the finger down keeps moving that way until release, like the Google TV app's pad.
+      let holdTimer = 0, repeatTimer = 0, holdDir = null, hx = 0, hy = 0;
+      const stopRepeat = () => { clearTimeout(holdTimer); clearInterval(repeatTimer); holdTimer = repeatTimer = 0; };
+      const show = e => { const r = pad.getBoundingClientRect(); dot.style.transform = `translate(${e.clientX - r.left - 18}px, ${e.clientY - r.top - 18}px)`; };
+      pad.__down = e => {
+        if (id !== null) return;
+        id = e.pointerId; sx = ax = e.clientX; sy = ay = e.clientY; moved = false;
+        try { pad.setPointerCapture(id); } catch (err) {}
+        pad.classList.add('on'); show(e);
+      };
+      pad.addEventListener('pointermove', e => {
+        if (e.pointerId !== id) return;
+        show(e);
+        if (Math.hypot(e.clientX - sx, e.clientY - sy) > TAP) moved = true;
+        const dx = e.clientX - ax, dy = e.clientY - ay;
+        const bx = e.clientX - hx, by = e.clientY - hy;
+        const back = { DPAD_RIGHT: bx < -14, DPAD_LEFT: bx > 14, DPAD_DOWN: by < -14, DPAD_UP: by > 14 };
+        if (repeatTimer && back[holdDir]) { stopRepeat(); holdDir = null; }
+        if (Math.max(Math.abs(dx), Math.abs(dy)) < STEP) return;
+        const across = Math.abs(dx) >= Math.abs(dy);
+        const cmd = across ? (dx > 0 ? 'DPAD_RIGHT' : 'DPAD_LEFT') : (dy > 0 ? 'DPAD_DOWN' : 'DPAD_UP');
+        send(remote, cmd);
+        tapHaptic(e, 'selection');
+        stopRepeat(); holdDir = cmd; hx = e.clientX; hy = e.clientY;
+        if (holdDir) holdTimer = setTimeout(() => { repeatTimer = setInterval(() => { if (id !== null && holdDir) send(remote, holdDir); else stopRepeat(); }, 170); }, 420);
+        if (across) { ax += Math.sign(dx) * STEP; ay = e.clientY; } else { ay += Math.sign(dy) * STEP; ax = e.clientX; }
+      });
+      const end = e => {
+        if (e.pointerId !== id) return;
+        id = null; pad.classList.remove('on'); stopRepeat(); holdDir = null;
+        if (e.type === 'pointerup' && !moved) { send(remote, 'DPAD_CENTER'); tapHaptic(e); }
+      };
+      pad.addEventListener('pointerup', end);
+      pad.addEventListener('pointercancel', end);
+      return pad;
+    }
+    function makeKeys(doc, remote) {
+      const row = doc.createElement('div');
+      row.className = 'bob-swipe-keys'; row.id = 'bob-swipe-keys';
+      for (const [label, icon, command] of [['Back', '\u2190', 'BACK'], ['Home', '\u2302', 'HOME']]) {
+        const b = doc.createElement('button');
+        b.type = 'button'; b.dataset.command = command;
+        b.innerHTML = '<span class="bob-key-icon">' + icon + '</span>' + label;
+        b.addEventListener('click', e => { tapHaptic(e); send(remote, command); });
+        row.append(b);
+      }
+      return row;
+    }
+    function place(doc) {
+      const grid = doc.getElementById('grid'); if (!grid) return;
+      const remote = padFor();
+      const old = doc.getElementById('bob-swipe'), oldKeys = doc.getElementById('bob-swipe-keys');
+      if (!remote) { old?.remove(); oldKeys?.remove(); return; }
+      const after = doc.getElementById('tile_now_playing');
+      if (old && old.dataset.remote === remote && old.nextElementSibling === oldKeys && (after ? old.previousElementSibling === after : old.parentElement === grid)) return;
+      old?.remove(); oldKeys?.remove();
+      const pad = makePad(doc, remote);
+      if (after) after.after(pad); else grid.prepend(pad);
+      pad.after(makeKeys(doc, remote));
+    }
+    function attach() {
+      const doc = engine.contentDocument, grid = doc && doc.getElementById('grid');
+      if (!doc || !doc.head || !grid || seen === doc) return;
+      seen = doc;
+      const css = doc.createElement('style');
+      css.textContent = `
+        .bob-swipe { grid-column: 1 / -1; position: relative; height: 190px; border-radius: 16px; overflow: hidden;
+          background: radial-gradient(circle at 50% 50%, #23272e, #16191e); border: 1px solid #2c3139;
+          touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+        .bob-swipe-hint { position: absolute; inset: auto 0 10px; text-align: center; font: 500 12px/1 system-ui, sans-serif;
+          color: #7d8591; pointer-events: none; }
+        .bob-swipe-dot { position: absolute; left: 0; top: 0; width: 36px; height: 36px; border-radius: 50%;
+          background: rgba(255,255,255,.16); opacity: 0; pointer-events: none; transition: opacity .15s; }
+        .bob-swipe.on .bob-swipe-dot { opacity: 1; }
+        .bob-swipe-keys { grid-column: 1 / -1; display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+        .bob-swipe-keys button { height: 48px; border-radius: 12px; border: 1px solid #2c3139; background: #1c2026; color: #e8eaee;
+          font: 600 15px/1 system-ui, sans-serif; display: flex; align-items: center; justify-content: center; gap: 8px;
+          cursor: pointer; touch-action: manipulation; -webkit-tap-highlight-color: transparent; user-select: none; -webkit-user-select: none; }
+        .bob-swipe-keys button:active { background: #2a3039; }
+        .bob-key-icon { font-size: 20px; line-height: 1; }`;
+      doc.head.append(css);
+      // touches on the pad are not the edge swipe that leaves the page
+      engine.contentWindow.addEventListener('pointerdown', e => {
+        const pad = e.target.closest?.('.bob-swipe');
+        if (pad) { e.stopImmediatePropagation(); pad.__down(e); }
+        else if (e.target.closest?.('.bob-swipe-keys')) e.stopPropagation();
+      }, true);
+      let queued = false;
+      new MutationObserver(() => {
+        if (queued) return; queued = true;
+        queueMicrotask(() => { queued = false; try { place(doc); } catch (e) {} });
+      }).observe(grid, { childList: true, subtree: true });
+      place(doc);
+    }
+    engine.addEventListener('load', attach);
+    setInterval(() => { try { attach(); place(engine.contentDocument); } catch (e) {} }, 1000);
+  })();
+
+  addSelectHold(shell.parentElement, '.hotspot[data-key="select"]');
+  addAppleHomeDoubleTap(shell.parentElement, '.hotspot[data-key="home"]');
+  addGoogleHomeHold(shell.parentElement, '.hotspot[data-key="home"]');
+
+  // Pressed faces follow the actual artwork. The original keypad hit areas stay full-size.
+  const faces = {
+    back: [42, 997, 76, 64, 7],
+    rew: [42, 930.9, 76, 64, 7],
+    home: [142, 1008.1, 114, 44, 22],
+    playpause: [142, 942.9, 114, 44, 22],
+    info: [279, 997, 76, 64, 7],
+    ffw: [279, 930.9, 76, 64, 7],
+    vol_up: [42, 658.8, 154, 117, 7],
+    ch_up: [200, 658.8, 155, 117, 7],
+    vol_down: [42, 778.8, 154, 119, 7],
+    ch_down: [200, 778.8, 155, 119, 7],
+    mute: [42, 1062, 76, 64, 7],
+    voice: [142, 1070.2, 113, 44, 22],
+    menu: [279, 1062, 76, 64, 7],
+    light: [42, 1127.2, 76, 67, 7],
+    cover: [121, 1127.2, 75, 67, 3],
+    music: [200, 1127.2, 75, 67, 3],
+    climate: [279, 1127.2, 76, 67, 7],
+    app_hbomax: [42, 1218.2, 76, 66, 7],
+    app_youtubetv: [121, 1218.2, 75, 66, 3],
+    app_netflix: [200, 1218.2, 75, 66, 3],
+    app_vidhub: [279, 1218.2, 76, 66, 7],
+    app_paramountplus: [42, 1308.2, 76, 66, 7],
+    app_youtube: [121, 1308.2, 75, 66, 3],
+    app_plex: [200, 1308.2, 75, 66, 3],
+    app_dazn: [279, 1308.2, 76, 66, 7],
+    app_appletv: [42, 1398.2, 76, 66, 7],
+    app_spotify: [121, 1398.2, 75, 66, 3],
+    app_peacock: [200, 1398.2, 75, 66, 3],
+    app_instagram: [279, 1398.2, 76, 66, 7],
+    app_hulu: [42, 1488.2, 76, 66, 7],
+    app_disneyplus: [121, 1488.2, 75, 66, 3],
+    app_primevideo: [200, 1488.2, 75, 66, 3],
+    app_espn: [279, 1488.2, 76, 66, 7],
+    red: [42, 1578.2, 76, 66, 7],
+    green: [121, 1578.2, 75, 66, 3],
+    blue: [200, 1578.2, 75, 66, 3],
+    yellow: [279, 1578.2, 76, 66, 7],
+  };
+  const ringAngles = { right: -45, down: 45, left: 135, up: 225 };
+  // The photo has its own key shapes; the plain picture uses each button's rectangle.
+  const faceShape = rect => KIT.picture === 'photo' && (faces[rect.btn] || ringAngles[rect.btn] !== undefined || ['select', 'power'].includes(rect.btn))
+    ? artShape(rect.btn)
+    : 'inset(' + [rect.y, 100 - rect.x - rect.w, 100 - rect.y - rect.h, rect.x].map(n => n.toFixed(3) + '%').join(' ') + ' round 10px)';
+  function artShape(key) {
+    const xy = (x, y) => (x / 4).toFixed(3) + '% ' + (y / 15.597).toFixed(3) + '%';
+    if (key === 'select') return 'ellipse(9.5% 2.510% at ' + xy(198, 778.8) + ')';
+    function arc(x, y, radius, angle, sweep, count) {
+      return Array.from({ length: count + 1 }, (_, i) => {
+        const t = (angle + sweep * i / count) * Math.PI / 180;
+        return xy(x + radius * Math.cos(t), y + radius * Math.sin(t));
+      });
+    }
+    if (Object.hasOwn(ringAngles, key)) {
+      const a = ringAngles[key] + 2;
+      return 'polygon(' + [...arc(198, 778.8, 96, a, 86, 12),
+        ...arc(198, 778.8, 43, a + 86, -86, 12)].join(',') + ')';
+    }
+    if (key === 'power') return 'ellipse(3.6% 0.928% at 85.78% 1.927%)';
+    const [x,y,w,h,r] = faces[key];
+    if (/^(?:vol|ch)_/.test(key)) {
+      const upper = key.endsWith('_up');
+      const left = key.startsWith('vol');
+      const edge = left ? 196 : 200;
+      const side = left ? x : x + w;
+      const bend = upper
+        ? arc(198, 778.8, 99, -90, left ? -88 : 88, 14)
+        : arc(198, 778.8, 99, 90, left ? 88 : -88, 14);
+      return 'polygon(' + [xy(side, upper ? y : y + h), xy(edge, upper ? y : y + h),
+        ...bend, xy(side, upper ? y + h : y)].join(',') + ')';
+    }
+    return 'polygon(' + [...arc(x+w-r,y+r,r,270,90,5), ...arc(x+w-r,y+h-r,r,0,90,5),
+      ...arc(x+r,y+h-r,r,90,90,5), ...arc(x+r,y+r,r,180,90,5)].join(',') + ')';
+  }
+
+  // Fast start: the settings file is about 400 KB and the engine used to download
+  // it again on every open. Fetch it once, re-download only when it changed, and share it with the engine.
+  const configUrl = new URL('config.json', location.href).href;
+  const marks = {};
+  const mark = name => { marks[name] ??= Math.round(performance.now()); };
+  // astrion-config.json is a compressed copy (astrion_compress.py) that names the config.json it was made from.
+  // It is used only when that matches, so an edit in the Studio always shows up right away.
+  async function readConfig() {
+    try {
+      const head = await fetch(configUrl, { method: 'HEAD', cache: 'no-store' });
+      const tag = (head.headers.get('etag') || '').replace(/^W\//, '').replace(/"/g, '');
+      if (head.ok && tag) {
+        for (const cache of ['force-cache', 'reload']) {
+          const r = await fetch('astrion-config.json?e=' + tag, { cache });
+          const copy = r.ok ? await r.json() : null;
+          if (copy?.src === tag && copy.config?.screens) { marks.small = 1; return JSON.stringify(copy.config); }
+        }
+      }
+    } catch (e) {}
+    const r = await fetch(configUrl, { cache: 'no-cache' });
+    if (!r.ok) throw new Error('Unable to load the Astrion profile.');
+    return r.text();
+  }
+  const configText = readConfig();
+  configText.then(() => mark('config'), () => {});
+  configText.catch(() => {});
+  // Sign in with Home Assistant's own session. The engine keeps its token per
+  // address, so a new address asked for one again. Inside Home Assistant, use the login that is already
+  // there, refreshed before every connection. A token pasted or paired by hand is left alone.
+  const within = (promise, ms) => Promise.race([promise, new Promise(ok => setTimeout(() => ok(null), ms))]);
+  async function sessionToken() {
+    for (const frame of new Set([window.parent, window.top])) {
+      try {
+        if (frame === window || !frame.hassConnection) continue;
+        const { auth } = await frame.hassConnection;
+        if (auth.expired) await auth.refreshAccessToken();
+        if (auth.accessToken) return auth.accessToken;
+      } catch (e) {}
+    }
+    return null;
+  }
+  function useSession(w) {
+    if (w.__astrionSession || typeof w.connect !== 'function') return;
+    w.__astrionSession = true;
+    const original = w.connect;
+    w.connect = async () => {
+      try {
+        const saved = localStorage.getItem('hakr_token');
+        if (!saved || saved.slice(-24) === localStorage.getItem('astrion_session')) {
+          const token = await within(sessionToken(), 8000);
+          if (token) {
+            localStorage.setItem('hakr_token', token);
+            localStorage.setItem('astrion_session', token.slice(-24));
+            w.document.getElementById('auth')?.classList.add('hidden');
+            marks.session = 1;
+          }
+        }
+      } catch (e) {}
+      original();
+    };
+  }
+  // Keep the remote signed in: the engine showed its "Connect to Home Assistant"
+  // screen when its saved token had expired after the phone slept or the engine reloaded itself. Instead,
+  // fetch a fresh token from this Home Assistant session and reconnect; show the screen only if that keeps failing.
+  async function freshToken() {
+    const token = await within(sessionToken(), 8000).catch(() => null);
+    if (token) {
+      localStorage.setItem('hakr_token', token);
+      localStorage.setItem('astrion_session', token.slice(-24));
+    }
+    return token;
+  }
+  function keepSignedIn(w) {
+    if (!w || w.__bobKeep || typeof w.showAuth !== 'function') return;
+    w.__bobKeep = true;
+    const showAuth = w.showAuth;
+    // showAuth('') means connect() found no token and stopped; a message means HA rejected the token and the
+    // engine's own reconnect follows, which then finds the fresh token.
+    let tries = 0, healing = false, needConnect = false;
+    const heal = async err => {
+      if (!err) needConnect = true;
+      if (healing) return;
+      healing = true;
+      const token = await freshToken();
+      healing = false;
+      if (token) {
+        w.document.getElementById('auth')?.classList.add('hidden');
+        marks.healed = (marks.healed || 0) + 1;
+        tries = 0;
+        if (needConnect) { needConnect = false; w.connect(); }
+        return;
+      }
+      if (++tries < 6) setTimeout(() => heal(err), 2000 * tries);
+      else showAuth(err);
+    };
+    w.showAuth = err => { if (tries >= 6) return showAuth(err); heal(err); };
+    // A token about to expire is renewed whenever the phone wakes the page.
+    w.document.addEventListener('visibilitychange', () => {
+      if (!w.document.hidden) freshToken().then(t => { if (t) tries = 0; });
+    });
+    if (!w.document.getElementById('auth')?.classList.contains('hidden')) heal('');
+  }
+  let configShared = false;
+  function shareConfig() {
+    try {
+      const w = engine.contentWindow;
+      if (!w || w.__astrionConfig || !w.fetch) return;
+      const original = w.fetch.bind(w);
+      w.fetch = (url, options) => {
+        if (url !== 'config.json') return original(url, options);
+        useSession(w);
+        const fresh = () => readConfig().then(text => new w.Response(text, { status: 200 }));
+        if (configShared) return fresh();
+        configShared = true;
+        return configText.then(text => new w.Response(text, { status: 200 }), fresh);
+      };
+      w.__astrionConfig = true;
+    } catch (e) {}
+  }
+  // Open the engine directly instead of through its version-check page, using the version seen last time.
+  // The engine checks its own version and reloads itself after an update.
+  function openEngine(hash) {
+    const standard = 'main/index.html#' + hash;
+    const version = fetch('/api/harmonium/engine_version?t=' + Date.now(), { cache: 'no-store' })
+      .then(r => r.json()).then(j => { if (j.v) localStorage.setItem('astrion_engine_v', j.v); return j.v; });
+    version.catch(() => {});
+    let known = null;
+    try { known = localStorage.getItem('astrion_engine_v'); } catch (e) {}
+    const go = v => {
+      if (!v || !/^[A-Za-z0-9_.-]+$/.test(v)) { engine.src = standard; return; }
+      shareConfig();
+      engine.src = 'index.html?v=' + v + '#ws=main&pin=0&' + hash;
+      const watch = setInterval(shareConfig, 4);
+      const ready = () => { try { return typeof engine.contentWindow.deviceKeyTarget === 'function'; } catch (e) { return false; } };
+      // Fall back only when the engine finished loading and did not start; never restart a slow download.
+      // Every engine load, including its own reloads after an update, gets the session hand-off again.
+      engine.addEventListener('load', () => {
+        try { const w = engine.contentWindow; useSession(w); keepSignedIn(w); } catch (e) {}
+      });
+      engine.addEventListener('load', () => {
+        clearInterval(watch); mark('engine');
+        if (!ready()) { marks.fallback = 1; engine.src = standard; }
+      }, { once: true });
+    };
+    if (known) go(known); else version.then(go, () => go(null));
+  }
+
+  // Record how long each open really took, in Home Assistant's log (one line per open).
+  const timing = KIT.timing && setInterval(() => {
+    try {
+      const w = engine.contentWindow;
+      if (performance.now() > 120000) { clearInterval(timing); return; }
+      if (!w.eval("typeof S !== 'undefined' && S.connected && S.painted")) return;
+      clearInterval(timing); mark('live');
+      let outer = null;
+      try { if (top !== window) outer = Math.round(performance.timeOrigin - top.performance.timeOrigin); } catch (e) {}
+      const heavy = [...performance.getEntriesByType('resource'), ...w.performance.getEntriesByType('navigation')]
+        .filter(r => r.duration > 300).sort((a, b) => b.duration - a.duration).slice(0, 5)
+        .map(r => r.name.split('#')[0].split('/').pop().slice(0, 40) + ' ' + Math.round(r.duration) + 'ms ' + r.transferSize + 'b');
+      const nav = performance.getEntriesByType('navigation')[0];
+      w.callService('system_log', 'write', { level: 'warning', logger: 'astrion_timing',
+        message: JSON.stringify({ at: new Date().toISOString(), beforePage: outer, page: Math.round(nav?.responseEnd || 0), ...marks, how: nav?.type,
+          phone: /iPhone|iPad/.test(navigator.userAgent), host: location.host, heavy }) });
+    } catch (e) {}
+  }, 100);
+
+  async function start() {
+    // Draw the remote right away from the skin saved last time, while the settings are checked.
+    let saved = null;
+    try { saved = localStorage.getItem('astrion_skin'); if (saved) build(JSON.parse(saved)); } catch (e) { saved = null; }
+    const { remotes } = JSON.parse(await configText);
+    const current = JSON.stringify(remotes.astrion.skin);
+    if (!built) build(remotes.astrion.skin);
+    if (current !== saved) {
+      localStorage.setItem('astrion_skin', current);
+      if (saved && !sessionStorage.getItem('astrion_skin_reload')) { sessionStorage.setItem('astrion_skin_reload', '1'); location.reload(); return; }
+    } else sessionStorage.removeItem('astrion_skin_reload');
+    for (const tv of KIT.tvs) {
+      const apple = tv.type === 'apple_tv';
+      if (apple) appleGuideTargets.set(tv.remote, tv.player);
+      else if (tv.adb && KIT.liveGuide) guideTargets.set(tv.remote, tv.adb);
+      if (apple || tv.adb) {
+        appDevices.set(tv.remote, { apple, player: tv.player, adb: tv.adb });
+        const option = document.createElement('option');
+        option.value = tv.remote;
+        option.textContent = tv.name;
+        appDevice.append(option);
+      }
+    }
+  }
+
+  let built = false;
+  function build(skin) {
+    if (!skin?.viewport || !skin.image || !Array.isArray(skin.buttons)) throw new Error('No Astrion skin.');
+    built = true; mark('drawn');
+    const { w, h } = skin.viewport;
+    shell.addEventListener('load', drawLowerShell, { once: true });
+    shell.src = skin.image;
+    shell.parentElement.style.setProperty('--skin-image', 'url("' + shell.src + '")');
+    place(screen, skin.screen);
+    engine.style.width = w + 'px';
+    engine.style.height = h + 'px';
+    new ResizeObserver(() => {
+      if (screen.clientWidth && screen.clientHeight) {
+        engine.style.transform = 'scale(' + screen.clientWidth / w + ',' + screen.clientHeight / h + ')';
+      }
+    }).observe(screen);
+    for (const rect of skin.buttons) {
+      const shortcut = shortcuts[rect.btn];
+      const app = apps[rect.btn];
+      if (!Object.hasOwn(commands, rect.btn) && !shortcut && !app) continue;
+      const [label, key, ...candidates] = commands[rect.btn] ?? shortcut ?? app;
+      const button = document.createElement('button');
+      button.className = 'hotspot';
+      button.dataset.key = rect.btn;
+      if (/^(red|green|blue|yellow)$/.test(rect.btn)) button.dataset.lighted = '';
+      button.type = 'button';
+      button.title = label;
+      button.setAttribute('aria-label', label);
+      place(button, rect);
+      addPressFeedback(button);
+      // Hold to repeat: scrub, volume and arrows keep going while held.
+      const repeatMs = { vol_up: 220, vol_down: 220,
+        up: 260, down: 260, left: 300, right: 300 }[rect.btn];
+      if (repeatMs) {
+        let holdTimer, repeatTimer;
+        const stop = () => { clearTimeout(holdTimer); clearInterval(repeatTimer); };
+        button.addEventListener('pointerdown', event => {
+          if (!event.isPrimary || event.button !== 0) return;
+          stop();
+          delete button.dataset.repeated;
+          holdTimer = setTimeout(() => {
+            button.dataset.repeated = '';
+            press(rect.btn, key, candidates);
+            repeatTimer = setInterval(() => press(rect.btn, key, candidates), repeatMs);
+          }, 450);
+        });
+        for (const type of ['pointerup', 'pointercancel', 'pointerleave', 'blur']) button.addEventListener(type, stop);
+      }
+      // Google TV: any key other than Rewind/FFW/Play stops a running one-press scrub.
+      if (!['rew', 'ffw', 'playpause'].includes(rect.btn)) {
+        button.addEventListener('pointerdown', () => {
+          const device = engine.contentWindow?.deviceKeyTarget?.();
+          if (googleRemotes.has(device)) stopGoogleScrub();
+        }, true);
+      }
+      if (app && KIT.picture === 'photo' && KIT.appKeys[rect.btn]) button.dataset.cover = app[0];
+      button.addEventListener('click', () => {
+        if (button.hasAttribute('data-lighted')) { pressColor(rect.btn); return; }
+        if (button.hasAttribute('data-repeated')) {
+          delete button.dataset.repeated;
+          return;
+        }
+        const voiceDevice = rect.btn === 'voice' ? engine.contentWindow?.deviceKeyTarget?.() : undefined;
+        if (app) {
+          launchApp(app[1], app[0]);
+        } else if (rect.btn === 'voice' && googleRemotes.has(voiceDevice)) {
+          // Google TV: the mic starts Google Assistant on the TV, like the real remote.
+          // Mic fix: this box ignores ASSIST over the remote
+          // protocol; KEYCODE_VOICE_ASSIST over ADB opens the assistant.
+          const voiceAdb = kitTv(voiceDevice)?.adb;
+          engine.contentWindow.runAction(voiceAdb
+            ? { service: 'androidtv.adb_command', entity: voiceAdb, data: { command: 'input keyevent KEYCODE_VOICE_ASSIST' } }
+            : { service: 'remote.send_command', entity: voiceDevice, data: { command: 'ASSIST' } });
+        } else if (rect.btn === 'voice') {
+          openDashboard(key);
+        } else if (shortcut) {
+          if (!key) { status.textContent = label + ' is not set up yet.'; return; }
+          if (key.startsWith('/')) { openDashboard(key); return; }
+          const frame = engine.contentWindow;
+          const ready = engine.contentDocument?.getElementById('auth')?.classList.contains('hidden');
+          if (ready && frame.screenOf?.(key)) {
+            status.textContent = '';
+            viewStatus.textContent = '';
+            frame.navigate(key);
+          } else {
+            status.textContent = 'Connect Harmonium on the remote screen first.';
+          }
+        } else {
+          press(rect.btn, key, candidates);
+        }
+      });
+      const face = document.createElement('span');
+      face.className = 'key-face';
+      face.style.clipPath = faceShape(rect);
+      face.setAttribute('aria-hidden', 'true');
+      shell.parentElement.append(button, face);
+    }
+    // Resume: start on the screen this remote was last on.
+    let startPage = KIT.start;
+    try { const p = localStorage.getItem('astrion_last_page'); if (p && /^[A-Za-z0-9_.-]+$/.test(p)) startPage = p; } catch (e) {}
+    openEngine('page=' + encodeURIComponent(startPage) + '&device=astrion');
+    setInterval(() => {
+      try {
+        const cur = engine.contentWindow.eval("typeof S !== 'undefined' && S.screen");
+        if (typeof cur === 'string' && /^[A-Za-z0-9_.-]+$/.test(cur)) localStorage.setItem('astrion_last_page', cur);
+      } catch (e) {}
+    }, 2000);
+  }
+
+  start().catch(() => {
+    status.textContent = 'Could not load the Astrion remote image or profile. Standard view is available.';
+  });
+</script>
+<script>
+  // Sonos audio format logos: show the format's logo
+  // in each "Audio format" readout instead of the raw text.
+  (function () {
+    const logoFor = text => {
+      const l = text.toLowerCase();
+      if (l.includes('atmos')) return 'atmos';
+      if (l.includes('truehd')) return 'truehd';
+      if (l.includes('digital plus') || l.includes('dd+') || l.includes('e-ac3')) return 'ddplus';
+      // Dolby Multichannel PCM (the box's MAT output when nothing is Atmos) is PCM, not Dolby Digital.
+      if (l.includes('pcm')) return /7\.1/.test(l) ? 'pcm71' : /5\.1/.test(l) ? 'pcm51' : 'pcm';
+      if (l.includes('dolby')) return 'dd';
+      if (l.includes('dts:x') || l.includes('dtsx')) return 'dtsx';
+      if (l.includes('dts')) return 'dts';
+      if (l.includes('pcm') || l.includes('stereo')) return 'pcm';
+      return '';
+    };
+    function apply() {
+      const doc = document.getElementById('engine')?.contentDocument;
+      if (!doc?.body) return;
+      if (!doc.getElementById('afmt-style')) {
+        const style = doc.createElement('style');
+        style.id = 'afmt-style';
+        style.textContent = '.afmt-on > .top, .afmt-on > .sub, .afmt-on > .hint { display: none !important; }' +
+          '.afmt-on { display: flex !important; align-items: center; justify-content: center; }' +
+          '.afmt-img { display: none; height: 40px; max-width: 90%; }' +
+          '.afmt-on > .afmt-img { display: block; }';
+        doc.head.appendChild(style);
+      }
+      // Now Playing: clearer full-width art, the app's brand logo,
+      // and the audio-format badge tucked small into the card's corner.
+      if (!doc.getElementById('np-style')) {
+        const style = doc.createElement('style');
+        style.id = 'np-style';
+        style.textContent =
+          '[id^="tile_now_playing"].wgt-media.art .npimg { width: 100% !important; opacity: 1 !important; filter: none !important;' +
+          ' -webkit-mask-image: linear-gradient(to left, black 45%, rgba(0,0,0,.5) 100%) !important;' +
+          ' mask-image: linear-gradient(to left, black 45%, rgba(0,0,0,.5) 100%) !important; }' +
+          '[id^="tile_now_playing"].wgt-media.npdim .npimg { opacity: .9 !important; filter: none !important; }' +
+          '[id^="tile_now_playing"] .npt, [id^="tile_now_playing"] .npa, [id^="tile_now_playing"] .npb,' +
+          ' [id^="tile_now_playing"] .lbl { text-shadow: 0 1px 3px rgba(0,0,0,.95), 0 0 10px rgba(0,0,0,.7); }' +
+          '[id^="tile_now_playing"] .npt { font-size: 1.15em; font-weight: 700; }' +
+          '.np-logo { height: 16px; max-width: 120px; object-fit: contain; object-position: left center; display: block;' +
+          ' filter: drop-shadow(0 1px 2px rgba(0,0,0,.9)); }' +
+          '.np-logo[alt="Apple TV"] { height: 20px; }' +
+          '.np-logo[alt="Disney+"] { height: 30px; margin: -5px 0 -3px; }' +
+          '.np-logo[alt="Paramount+"] { height: 24px; max-width: 130px; margin: 4px 0 0; }' +
+          '.np-logo-on { color: transparent !important; text-shadow: none !important; overflow: visible !important; }' +
+          '.np-badges { position: absolute; right: 10px; bottom: 8px; z-index: 2; display: flex; gap: 12px; align-items: center; }' +
+          '.np-cover { position: absolute; right: 16px; top: 50%; transform: translateY(-50%); width: 64px; height: 64px; object-fit: cover; border-radius: 4px; box-shadow: 0 4px 14px rgba(0,0,0,.65); z-index: 1; pointer-events: none; }' +
+          '.np-shade { position: absolute; inset: 0; background: linear-gradient(to right, rgba(0,0,0,.7), rgba(0,0,0,.25) 60%, rgba(0,0,0,.1)); z-index: 0; pointer-events: none; }' +
+          '.np-pick { position: absolute; right: 8px; top: 8px; z-index: 4; width: 30px; height: 30px; border-radius: 15px; border: 0; background: rgba(0,0,0,.55); color: #fff; display: flex; align-items: center; justify-content: center; cursor: pointer; padding: 0; }' +
+          '.np-pick .material-symbols-outlined { font-size: 20px; }' +
+          '.np-picklist { position: absolute; inset: 4px; z-index: 5; background: rgba(16,18,22,.97); border-radius: 12px; overflow-y: auto; padding: 6px; box-shadow: 0 4px 16px rgba(0,0,0,.6); }' +
+          '.np-picklist .np-pl-h { font: 600 12px/1.2 system-ui, sans-serif; color: #aaa; padding: 4px 6px 6px; display: flex; justify-content: space-between; }' +
+          '.np-picklist button.np-pl-i { display: block; width: 100%; text-align: left; background: none; border: 0; border-bottom: 1px solid rgba(255,255,255,.08); color: #fff; font: 500 13px/1.25 system-ui, sans-serif; padding: 8px 6px; cursor: pointer; }' +
+          '.np-picklist button.np-pl-i:active { background: rgba(229,9,20,.35); }' +
+          '.np-afmt { height: 20px; display: block; filter: drop-shadow(0 0 2px rgba(0,0,0,.95)) drop-shadow(0 1px 5px rgba(0,0,0,.8)); }' +
+          '.np-afmt-text { height: auto; padding: 3px 7px; border-radius: 5px; background: rgba(0,0,0,.6); color: #fff; font: 700 11px/1.1 system-ui, sans-serif; white-space: nowrap; }' +
+          '.afmt-moved { display: none !important; }';
+        doc.head.appendChild(style);
+      }
+      const appLogos = KIT.appLogos || {};
+      const channelLogos = KIT.channelLogos || {};
+      const logoFor2 = text => {
+        const app = appLogos[text.toLowerCase()];
+        if (app) return app;
+        return channelLogos[text.toLowerCase().replace(/&/g, 'and').replace(/\+/g, 'plus').replace(/[^a-z0-9]/g, '')] || '';
+      };
+      doc.querySelectorAll('[id^="tile_now_playing"]').forEach(tile => {
+        const npb = tile.querySelector('.npb');
+        if (npb) {
+          let logo = npb.querySelector('img.np-logo');
+          // The engine clears this line by emptying it; never resurrect an old app's logo.
+          if (!logo && !npb.textContent.trim()) { delete npb.dataset.app; npb.classList.remove('np-logo-on'); }
+          const text = npb.textContent.trim() || (logo ? npb.dataset.app : '') || '';
+          const src = text ? logoFor2(text) : '';
+          if (src) {
+            if (!logo || npb.dataset.app !== text) {
+              npb.textContent = '';
+              npb.dataset.app = text;
+              logo = doc.createElement('img');
+              logo.className = 'np-logo';
+              logo.alt = text;
+              logo.src = src;
+              npb.appendChild(logo);
+            }
+            npb.classList.add('np-logo-on');
+          } else if (logo && npb.textContent.trim()) {
+            logo.remove(); delete npb.dataset.app; npb.classList.remove('np-logo-on');
+          }
+        }
+        // No show name (e.g. Netflix before its history catches up): the engine shows the app name as the
+        // title; show that app's logo there instead of the word.
+        const npt = tile.querySelector('.npt'), npa = tile.querySelector('.npa');
+        if (npt && npb && !npa?.textContent.trim() && !npb.textContent.trim() && !npb.querySelector('img')) {
+          const name = npt.querySelector('img.np-logo') ? npt.dataset.app : npt.textContent.trim();
+          const src = name && appLogos[name.toLowerCase()] || '';
+          if (src && !npt.querySelector('img.np-logo')) {
+            npt.textContent = ''; npt.dataset.app = name;
+            const im = doc.createElement('img'); im.className = 'np-logo'; im.alt = name; im.src = src;
+            im.style.height = '30px'; im.style.width = 'auto'; im.style.display = 'block'; im.style.marginTop = '6px';
+            npt.appendChild(im);
+          }
+        }
+        // Same text on both lines (a film or live event has no episode line): show it once.
+        if (npt && npa) {
+          const same = npa.textContent.trim() && npa.textContent.trim() === npt.textContent.trim();
+          npa.style.display = same ? 'none' : '';
+          // With no second line, let a long title use two lines instead of cutting it off.
+          const music = /Spotify/.test(npb?.dataset.app || '') || !!tile.querySelector('img.np-logo[alt="Spotify"]');
+          // Never cut a show or movie name off: wrap it, and shrink long names a little.
+          const n = npt.textContent.trim().length;
+          Object.assign(npt.style, { whiteSpace: 'normal', display: 'block', webkitLineClamp: '', webkitBoxOrient: '', overflow: 'visible', textOverflow: 'clip', lineHeight: '1.15',
+                                     fontSize: n > 60 ? '0.85em' : n > 40 ? '0.95em' : n > 26 ? '1.05em' : '' });
+          Object.assign(npa.style, { whiteSpace: 'normal', overflow: 'visible', textOverflow: 'clip', lineHeight: '1.2' });
+        }
+        // Netflix show picker: Netflix doesn't report a show you go back to,
+        // so a small button lists today's history and the pick goes on the tile.
+        const isNetflix = !!activeTv()?.netflixPick && ((npt?.dataset.app || npb?.dataset.app || '') === 'Netflix' || !!tile.querySelector('img.np-logo[alt="Netflix"]'));
+        let pickBtn = tile.querySelector('.np-pick');
+        if (isNetflix && !pickBtn) {
+          pickBtn = doc.createElement('button'); pickBtn.className = 'np-pick'; pickBtn.type = 'button';
+          pickBtn.title = 'Pick what is playing'; pickBtn.innerHTML = '<span class="material-symbols-outlined">list</span>';
+          pickBtn.addEventListener('click', ev => { ev.stopPropagation(); ev.preventDefault(); openNetflixPicker(doc, tile); }, true);
+          tile.appendChild(pickBtn);
+        } else if (!isNetflix && pickBtn) { pickBtn.remove(); tile.querySelector('.np-picklist')?.remove(); }
+        // Audio + video format badges, small, bottom-right of the card.
+        let box = tile.querySelector('.np-badges');
+        if (!box) { box = doc.createElement('div'); box.className = 'np-badges'; tile.appendChild(box); }
+        const videoKeys = { 'dolby vision': 'dolbyvision', 'hdr10+': 'hdr10plus', 'hdr10': 'hdr10', 'hlg': 'hlg' };
+        const wanted = [];
+        const video = doc.querySelector('[id^="tile_video_format"]');
+        if (video) {
+          video.classList.add('afmt-moved');
+          const v = (video.querySelector('.sub')?.textContent || '').trim();
+          if (videoKeys[v.toLowerCase()]) wanted.push([videoKeys[v.toLowerCase()], v]);
+        }
+        const audio = doc.querySelector('[id^="tile_audio_format"]');
+        if (audio) {
+          audio.classList.add('afmt-moved');
+          const a = (audio.querySelector('.sub')?.textContent || '').trim();
+          const k = a ? logoFor(a) : '';
+          if (k) wanted.push([k, a]);
+        }
+        // Both Dolby Vision and Dolby Atmos: one combined "DOLBY / VISION • ATMOS" badge.
+        // Any Dolby audio with Dolby Vision merges the same way: VISION • DIGITAL PLUS, VISION • TRUEHD and so on.
+        const iv = wanted.findIndex(w => w[0] === 'dolbyvision'), ia = wanted.findIndex(w => ['atmos', 'ddplus', 'dd', 'truehd'].includes(w[0]));
+        if (iv >= 0 && ia >= 0) { wanted[iv] = ['dolbyvision' + wanted[ia][0], wanted[iv][1] + ', ' + wanted[ia][1]]; wanted.splice(ia, 1); }
+        const sig = wanted.map(w => w[0]).join(',');
+        if (box.dataset.sig !== sig) {
+          box.dataset.sig = sig;
+          box.replaceChildren(...wanted.map(([k, alt]) => {
+            const badge = doc.createElement('span');
+            badge.className = 'np-afmt np-afmt-text'; badge.textContent = alt;
+            return badge;
+          }));
+        }
+      });
+    }
+    setInterval(apply, 700);
+    // Re-apply the moment the engine redraws a tile, so logos never blink.
+    let observed;
+    setInterval(() => {
+      const doc = document.getElementById('engine')?.contentDocument;
+      if (!doc?.body || observed === doc) return;
+      observed = doc;
+      let queued = false;
+      new MutationObserver(() => {
+        if (queued) return;
+        queued = true;
+        queueMicrotask(() => { queued = false; try { apply(); } catch (e) {} });
+      }).observe(doc.body, { childList: true, subtree: true, characterData: true });
+    }, 1000);
+  })();
+</script>
+</body>
+</html>

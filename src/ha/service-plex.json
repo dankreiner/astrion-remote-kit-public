@@ -1,0 +1,59 @@
+{
+ "if": [
+  {
+   "condition": "template",
+   "value_template": "{{ '@@PKG@@' in [fg, app_id] }}"
+  }
+ ],
+ "then": [
+  {
+   "variables": {
+    "px": "@@PLEX@@",
+    "px_on": "{{ states('@@PLEX@@') in ['playing','paused','buffering'] }}"
+   }
+  },
+  {
+   "variables": {
+    "px_title": "{{ (state_attr(px,'media_title') or '') if px_on else '' }}",
+    "px_series": "{{ (state_attr(px,'media_series_title') or '') if px_on else '' }}",
+    "px_season": "{{ (state_attr(px,'media_season') or '') if px_on else '' }}",
+    "px_ep": "{{ (state_attr(px,'media_episode') or '') if px_on else '' }}",
+    "px_pic": "{{ (state_attr(px,'entity_picture') or '') if px_on else '' }}",
+    "px_state": "{{ states(px) if px_on else 'on' }}"
+   }
+  },
+  {
+   "if": [
+    {
+     "condition": "template",
+     "value_template": "{{ px_title != (state_attr(cur,'raw_title') or '') or '@@PKG@@' != (state_attr(cur,'app_id') or '') or px_state != states(cur) or px_pic != (state_attr(cur,'entity_picture') or '') or video != (state_attr(cur,'video_format') or '') }}"
+    }
+   ],
+   "then": [
+    {
+     "event": "astrion_@@KEY@@_now_playing",
+     "event_data": {
+      "playback": "{{ px_state }}",
+      "app_id": "@@PKG@@",
+      "app_name": "@@APPNAME@@",
+      "app_logo": "",
+      "channel": "",
+      "video": "{{ video }}",
+      "raw_title": "{{ px_title }}",
+      "raw_series": "{{ px_series }}",
+      "title": "{{ px_title }}",
+      "series": "{{ px_series }}",
+      "season": "{{ px_season }}",
+      "episode": "{{ px_ep }}",
+      "headline": "{{ px_series or px_title or '@@APPNAME@@' }}",
+      "subline": "{{ ('S' ~ px_season ~ ' E' ~ px_ep ~ ' · ' ~ px_title) if px_series and px_season | string != '' and px_ep | string != '' else (px_title if px_series else '') }}",
+      "image": "{{ px_pic }}"
+     }
+    }
+   ]
+  },
+  {
+   "stop": "Handled"
+  }
+ ]
+}

@@ -1,0 +1,106 @@
+{
+ "id": "astrion_apple_tv_episode_lookup",
+ "alias": "Astrion - Apple TV episode lookup",
+ "description": "Finds the season and episode for what an Apple TV is playing.",
+ "triggers": [
+  {
+   "trigger": "state",
+   "entity_id": "@@APPLE_PLAYERS@@",
+   "attribute": "media_title"
+  },
+  {
+   "trigger": "state",
+   "entity_id": "@@APPLE_PLAYERS@@",
+   "attribute": "media_artist"
+  },
+  {
+   "trigger": "state",
+   "entity_id": "@@APPLE_PLAYERS@@",
+   "attribute": "media_series_title"
+  },
+  {
+   "trigger": "homeassistant",
+   "event": "start"
+  },
+  {
+   "trigger": "event",
+   "event_type": "automation_reloaded"
+  },
+  {
+   "trigger": "time_pattern",
+   "minutes": "/5"
+  }
+ ],
+ "actions": [
+  {
+   "repeat": {
+    "for_each": "@@APPLE_LIST@@",
+    "sequence": [
+     {
+      "variables": {
+       "p": "{{ repeat.item.p }}",
+       "tv": "{{ repeat.item.tv }}",
+       "l": "sensor.astrion_{{ repeat.item.tv }}_episode_lookup",
+       "title": "{{ state_attr(repeat.item.p,'media_title') or '' }}",
+       "show": "{{ state_attr(repeat.item.p,'media_series_title') or state_attr(repeat.item.p,'media_artist') or '' }}",
+       "app": "{{ state_attr(repeat.item.p,'app_id') or '' }}",
+       "se": "{{ state_attr(repeat.item.p,'media_season') or '' }}",
+       "en": "{{ state_attr(repeat.item.p,'media_episode') or '' }}"
+      }
+     },
+     {
+      "if": [
+       {
+        "condition": "template",
+        "value_template": "{{ title | string != '' and show | string != '' and not (app | string is search('music|spotify|youtube|podcast|audible|pandora|ibroadcast|nugs|livephish', ignorecase=True)) and not (states(l) not in ['none','unknown','unavailable'] and state_attr(l,'episode_title') == title | string and state_attr(l,'show') == show | string) }}"
+       }
+      ],
+      "then": [
+       {
+        "if": [
+         {
+          "condition": "template",
+          "value_template": "{{ se | string == '' or en | string == '' }}"
+         }
+        ],
+        "then": [
+         {
+          "action": "rest_command.astrion_tvmaze_show_episodes",
+          "data": {
+           "show": "{{ show }}"
+          },
+          "response_variable": "tv_r",
+          "continue_on_error": true
+         }
+        ]
+       },
+       {
+        "variables": {
+         "ep": "{% from 'astrion_episode.jinja' import astrion_episode %}{% if se | string != '' and en | string != '' %}{{ {'season': se, 'number': en} }}{% elif tv_r is defined and tv_r.status == 200 and tv_r.content is mapping %}{{ astrion_episode(tv_r.content._embedded.episodes | default([]), title) }}{% else %}{}{% endif %}"
+        }
+       },
+       {
+        "condition": "template",
+        "value_template": "{{ ep is mapping }}"
+       },
+       {
+        "event": "astrion_apple_tv_episode",
+        "event_data": {
+         "tv": "{{ tv }}",
+         "show": "{{ show }}",
+         "title": "{{ title }}",
+         "season": "{{ ep.season | default('') }}",
+         "episode": "{{ ep.number | default('') }}",
+         "code": "{{ 'S' ~ ep.season ~ ' E' ~ ep.number if ep.season is defined else '' }}"
+        }
+       }
+      ]
+     }
+    ]
+   }
+  }
+ ],
+ "mode": "queued",
+ "max": 3,
+ "max_exceeded": "silent"
+}

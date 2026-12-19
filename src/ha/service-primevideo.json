@@ -1,0 +1,178 @@
+{
+ "block": {
+  "if": [
+   {
+    "condition": "template",
+    "value_template": "{{ fg == 'com.amazon.amazonvideo.livingroom' or app_id == 'com.amazon.amazonvideo.livingroom' }}"
+   }
+  ],
+  "then": [
+   {
+    "variables": {
+     "pv_state": "{% set b = (raw.split('package=com.amazon.amazonvideo.livingroom')[1] if 'package=com.amazon.amazonvideo.livingroom' in raw else '') %}{% if 'state=PLAYING' in b.split('package=')[0] %}playing{% elif 'state=PAUSED' in b.split('package=')[0] %}paused{% elif 'state=BUFFERING' in b.split('package=')[0] %}buffering{% else %}on{% endif %}",
+     "pv_title": "{% set b = (raw.split('package=com.amazon.amazonvideo.livingroom')[1] if 'package=com.amazon.amazonvideo.livingroom' in raw else '') %}{% set d = (b.split('package=')[0].split('description=')[1].split('\\n')[0] | trim) if 'description=' in b.split('package=')[0] else '' %}{% set t = d.split(', ')[0] if d else '' %}{{ '' if t in ['PrimeVideo','Prime Video','null'] else t }}"
+    }
+   },
+   {
+    "variables": {
+     "pv_new": "{{ (state_attr(cur,'app_id') or '') != 'com.amazon.amazonvideo.livingroom' }}"
+    }
+   },
+   {
+    "if": [
+     {
+      "condition": "template",
+      "value_template": "{{ pv_new }}"
+     }
+    ],
+    "then": [
+     {
+      "event": "astrion_@@KEY@@_now_playing",
+      "event_data": {
+       "playback": "{{ pv_state }}",
+       "app_id": "com.amazon.amazonvideo.livingroom",
+       "app_name": "Prime Video",
+       "app_logo": "",
+       "channel": "",
+       "video": "{{ video }}",
+       "raw_title": "",
+       "raw_series": "",
+       "title": "",
+       "series": "",
+       "season": "",
+       "episode": "",
+       "headline": "Prime Video",
+       "subline": "",
+       "image": ""
+      }
+     },
+     {
+      "event": "astrion_@@KEY@@_prime_pick"
+     }
+    ],
+    "else": [
+     {
+      "if": [
+       {
+        "condition": "template",
+        "value_template": "{{ (pv_state != states(cur) and pv_state != 'on') or (video != '' and video != (state_attr(cur,'video_format') or '')) }}"
+       }
+      ],
+      "then": [
+       {
+        "event": "astrion_@@KEY@@_now_playing",
+        "event_data": {
+         "playback": "{{ pv_state if pv_state != 'on' else states(cur) }}",
+         "app_id": "com.amazon.amazonvideo.livingroom",
+         "app_name": "Prime Video",
+         "app_logo": "",
+         "channel": "",
+         "video": "{{ video or (state_attr(cur,'video_format') or '') }}",
+         "raw_title": "",
+         "raw_series": "",
+         "title": "{{ state_attr(cur,'episode_title') or '' }}",
+         "series": "{{ state_attr(cur,'media_series_title') or '' }}",
+         "season": "{{ state_attr(cur,'media_season') or '' }}",
+         "episode": "{{ state_attr(cur,'media_episode') or '' }}",
+         "headline": "{{ state_attr(cur,'media_title') or 'Prime Video' }}",
+         "subline": "{{ state_attr(cur,'media_artist') or '' }}",
+         "image": "{{ state_attr(cur,'entity_picture') or '' }}"
+        }
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "stop": "Prime handled"
+   }
+  ]
+ },
+ "automation": {
+  "id": "astrion_@@KEY@@_primevideo",
+  "alias": "Astrion - @@NAME@@ Prime Video title",
+  "description": "Prime Video does not tell the TV what is playing. While it is open, this reads the newest entry of your own Prime Video watch history.",
+  "triggers": [
+   {
+    "trigger": "state",
+    "entity_id": "@@PLAYER@@",
+    "attribute": "app_id",
+    "to": "com.amazon.amazonvideo.livingroom"
+   },
+   {
+    "trigger": "time_pattern",
+    "seconds": "/30"
+   },
+   {
+    "trigger": "event",
+    "event_type": "astrion_@@KEY@@_prime_pick",
+    "id": "pick"
+   }
+  ],
+  "conditions": [
+   {
+    "condition": "template",
+    "value_template": "{{ state_attr('@@PLAYER@@','app_id') == 'com.amazon.amazonvideo.livingroom' }}"
+   }
+  ],
+  "actions": [
+   {
+    "delay": "{{ '00:00:00' if trigger.id == 'pick' else '00:00:02' }}"
+   },
+   {
+    "action": "rest_command.astrion_prime_history",
+    "response_variable": "ph",
+    "continue_on_error": true
+   },
+   {
+    "variables": {
+     "pick": "{% set ns = namespace(t=none, best=0) %}{% if ph is defined and ph.status == 200 and ph.content is mapping %}{% for w in ph.content.body.widgets | default([]) %}{% set c2 = w.content if w is mapping and w.content is defined else {} %}{% set c3 = c2.content if c2 is mapping and c2.content is defined else {} %}{% set groups = c3.titles if c3 is mapping and c3.titles is defined and c3.titles is not string else [] %}{% for g in groups %}{% for t in g.titles | default([]) %}{% if (t.time | default(0) | int) > ns.best %}{% set ns.best = t.time | int %}{% set ns.t = t %}{% endif %}{% endfor %}{% endfor %}{% endfor %}{% endif %}{% if ns.t and (now().timestamp() * 1000 - ns.best) < 6 * 3600 * 1000 %}{% set t = ns.t %}{% set ep = (t.children | default([]) | sort(attribute='time', reverse=true) | first) if t.children | default([]) else none %}{{ {'type': t.titleType | default(''), 'text': t.title.text | default(''), 'img': t.imageSrc | default(''), 'ep': (ep.title.text if ep else '')} | tojson }}{% else %}{{ {} | tojson }}{% endif %}",
+     "is_show": "{{ pick.type | default('') in ['season', 'series', 'episode'] }}",
+     "show": "{% set s = pick.text | default('') %}{{ (s | regex_replace('\\\\s*[-:]?\\\\s*Season\\\\s*\\\\d+\\\\s*$', '') | trim) if is_show else s }}",
+     "sn": "{% set m = (pick.text | default('')) | regex_findall('Season\\\\s*(\\\\d+)') %}{{ m[0] | int if m else '' }}",
+     "num": "{% set m = (pick.ep | default('')) | regex_findall('^Episode\\\\s*(\\\\d+)') %}{{ m[0] | int if m else '' }}",
+     "ep_name": "{% set e = pick.ep | default('') %}{{ e.split(': ', 1)[1] if ': ' in e else e }}",
+     "image": "{% set u = pick.img | default('') %}{{ (u.split('._')[0] ~ '._UX1280_.jpg') if '._' in u else u }}"
+    }
+   },
+   {
+    "condition": "template",
+    "value_template": "{{ show != '' and (show != (state_attr('sensor.astrion_@@KEY@@_now_playing','media_title') or '') or ep_name != (state_attr('sensor.astrion_@@KEY@@_now_playing','episode_title') or '') or (state_attr('sensor.astrion_@@KEY@@_now_playing','entity_picture') or '') == '') }}"
+   },
+   {
+    "event": "astrion_@@KEY@@_now_playing",
+    "event_data": {
+     "playback": "{{ states('sensor.astrion_@@KEY@@_now_playing') if states('sensor.astrion_@@KEY@@_now_playing') in ['playing','paused','buffering'] else 'playing' }}",
+     "app_id": "com.amazon.amazonvideo.livingroom",
+     "app_name": "Prime Video",
+     "app_logo": "",
+     "channel": "",
+     "video": "{{ state_attr('sensor.astrion_@@KEY@@_now_playing','video_format') or '' }}",
+     "raw_title": "",
+     "raw_series": "",
+     "title": "{{ ep_name }}",
+     "series": "{{ show if is_show else '' }}",
+     "season": "{{ sn }}",
+     "episode": "{{ num }}",
+     "headline": "{{ show }}",
+     "subline": "{{ ((('S' ~ sn ~ (' E' ~ num if num != '' else '') ~ ' · ') if sn | string != '' else '') ~ ep_name) if is_show else '' }}",
+     "image": "{{ image }}"
+    }
+   }
+  ],
+  "mode": "single"
+ },
+ "lookups": {
+  "astrion_prime_history": {
+   "url": "https://www.amazon.com/gp/video/settings/watch-history",
+   "method": "get",
+   "timeout": 20,
+   "headers": {
+    "Cookie": "!secret astrion_prime_cookie",
+    "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0 Safari/537.36",
+    "Accept-Language": "en-US,en;q=0.9",
+    "Accept": "application/json, text/plain, */*"
+   }
+  }
+ }
+}

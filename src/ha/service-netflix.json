@@ -1,0 +1,234 @@
+{
+ "block": {
+  "if": [
+   {
+    "condition": "template",
+    "value_template": "{{ fg == 'com.netflix.ninja' }}"
+   }
+  ],
+  "then": [
+   {
+    "variables": {
+     "nf_state": "{% set b = (raw.split('package=com.netflix.ninja')[1].split('package=')[0] if 'package=com.netflix.ninja' in raw else '') %}{% if 'state=PLAYING' in b %}playing{% elif 'state=PAUSED' in b %}paused{% elif 'state=BUFFERING' in b %}buffering{% else %}on{% endif %}",
+     "nf_new": "{{ (state_attr(cur,'app_id') or '') != 'com.netflix.ninja' }}"
+    }
+   },
+   {
+    "if": [
+     {
+      "condition": "template",
+      "value_template": "{{ nf_new }}"
+     }
+    ],
+    "then": [
+     {
+      "event": "astrion_@@KEY@@_now_playing",
+      "event_data": {
+       "playback": "{{ nf_state }}",
+       "app_id": "com.netflix.ninja",
+       "app_name": "Netflix",
+       "app_logo": "",
+       "channel": "",
+       "video": "{{ video }}",
+       "raw_title": "",
+       "raw_series": "",
+       "title": "",
+       "series": "",
+       "season": "",
+       "episode": "",
+       "headline": "Netflix",
+       "subline": "",
+       "image": ""
+      }
+     },
+     {
+      "event": "astrion_@@KEY@@_netflix_pick"
+     }
+    ],
+    "else": [
+     {
+      "if": [
+       {
+        "condition": "template",
+        "value_template": "{{ (nf_state != states(cur) and nf_state != 'on') or (video != '' and video != (state_attr(cur,'video_format') or '')) }}"
+       }
+      ],
+      "then": [
+       {
+        "event": "astrion_@@KEY@@_now_playing",
+        "event_data": {
+         "playback": "{{ nf_state if nf_state != 'on' else states(cur) }}",
+         "app_id": "com.netflix.ninja",
+         "app_name": "Netflix",
+         "app_logo": "",
+         "channel": "",
+         "video": "{{ video or (state_attr(cur,'video_format') or '') }}",
+         "raw_title": "",
+         "raw_series": "",
+         "title": "{{ state_attr(cur,'episode_title') or '' }}",
+         "series": "{{ state_attr(cur,'media_series_title') or '' }}",
+         "season": "{{ state_attr(cur,'media_season') or '' }}",
+         "episode": "{{ state_attr(cur,'media_episode') or '' }}",
+         "headline": "{{ state_attr(cur,'media_title') or 'Netflix' }}",
+         "subline": "{{ state_attr(cur,'media_artist') or '' }}",
+         "image": "{{ state_attr(cur,'entity_picture') or '' }}"
+        }
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "stop": "Netflix handled"
+   }
+  ]
+ },
+ "automation": {
+  "id": "astrion_@@KEY@@_netflix",
+  "alias": "Astrion - @@NAME@@ Netflix title",
+  "description": "Netflix does not tell the TV what is playing. While it is open, this reads the newest entry of your own Netflix watch history.",
+  "triggers": [
+   {
+    "trigger": "state",
+    "entity_id": "@@PLAYER@@",
+    "attribute": "app_id",
+    "to": "com.netflix.ninja"
+   },
+   {
+    "trigger": "time_pattern",
+    "seconds": "/30"
+   },
+   {
+    "trigger": "event",
+    "event_type": "astrion_@@KEY@@_netflix_pick",
+    "id": "pick"
+   }
+  ],
+  "conditions": [
+   {
+    "condition": "template",
+    "value_template": "{{ state_attr('@@PLAYER@@','app_id') == 'com.netflix.ninja' }}"
+   }
+  ],
+  "actions": [
+   {
+    "delay": "{{ '00:00:00' if trigger.id == 'pick' else '00:00:03' }}"
+   },
+   {
+    "action": "rest_command.astrion_netflix_viewed",
+    "response_variable": "nv",
+    "continue_on_error": true
+   },
+   {
+    "variables": {
+     "first": "{% set h = nv.content if nv is defined and nv.status == 200 and nv.content is string else '' %}{% if 'description+title-link' in h %}{% set parts = h.split('description+title-link') %}{% set d = parts[0][-400:] | regex_findall('>(\\\\d{1,2}/\\\\d{1,2}/\\\\d{2})<') %}{{ {'day': d | last | default(''), 'text': parts[1][:600].split('</a>')[0].split('>')[-1] | replace('&quot;', '\"') | replace('&#x27;', \"'\") | replace('&amp;', '&')} | tojson }}{% else %}{{ {'day': '', 'text': ''} | tojson }}{% endif %}",
+     "day": "{{ first.day }}",
+     "text": "{{ trigger.event.data.text if trigger.id == 'pick' else first.text }}",
+     "today": "{{ now().month ~ '/' ~ now().day ~ '/' ~ now().strftime('%y') }}",
+     "fresh": "{{ text != '' and (trigger.id == 'pick' or day == today) }}",
+     "bits": "{{ text.split(': ') }}",
+     "is_ep": "{{ (bits | length >= 3) or (bits | length == 2 and text.endswith('\"')) }}",
+     "show": "{{ bits[0] if is_ep else text }}",
+     "season_txt": "{{ bits[1] if bits | length >= 3 else '' }}",
+     "season": "{{ season_txt | regex_findall('\\\\d+') | first | default('') }}",
+     "ep_name": "{{ ((bits[2:] if bits | length >= 3 else bits[1:]) | join(': ')) | trim('\"') if is_ep else '' }}"
+    }
+   },
+   {
+    "condition": "template",
+    "value_template": "{{ fresh }}"
+   },
+   {
+    "condition": "template",
+    "value_template": "{{ trigger.id == 'pick' or text != states('input_text.astrion_@@KEY@@_netflix_last_seen') }}"
+   },
+   {
+    "action": "rest_command.astrion_tvmaze_show_episodes",
+    "data": {
+     "show": "{{ show }}"
+    },
+    "response_variable": "tv",
+    "continue_on_error": true
+   },
+   {
+    "action": "rest_command.astrion_tvmaze_images",
+    "data": {
+     "id": "{{ tv.content.id if (tv is defined and tv.status == 200 and tv.content is mapping) else 0 }}"
+    },
+    "response_variable": "ti",
+    "continue_on_error": true
+   },
+   {
+    "action": "rest_command.astrion_itunes_search",
+    "data": {
+     "term": "{{ show }}",
+     "media": "tvShow"
+    },
+    "response_variable": "it1",
+    "continue_on_error": true
+   },
+   {
+    "action": "rest_command.astrion_itunes_search",
+    "data": {
+     "term": "{{ show }}",
+     "media": "movie"
+    },
+    "response_variable": "it2",
+    "continue_on_error": true
+   },
+   {
+    "variables": {
+     "ok": "{{ tv is defined and tv.status == 200 and tv.content is mapping }}",
+     "ep": "{% set ns = namespace(e=none) %}{% if ok and ep_name %}{% for e in tv.content._embedded.episodes | default([]) %}{% if ns.e is none and (e.name | lower) == (ep_name | lower) and ((season | string) == '' or (e.season | string) == (season | string)) %}{% set ns.e = e %}{% endif %}{% endfor %}{% endif %}{{ (ns.e if ns.e else {}) | tojson }}",
+     "num": "{{ ep.number if ep.number is defined else '' }}",
+     "bg": "{% set ns = namespace(u='', m='') %}{% if ti is defined and ti.status == 200 and ti.content is iterable and ti.content is not string %}{% for i in ti.content %}{% if i.type == 'background' and i.resolutions.original is defined %}{% if not ns.u %}{% set ns.u = i.resolutions.original.url %}{% endif %}{% if i.main and not ns.m %}{% set ns.m = i.resolutions.original.url %}{% endif %}{% endif %}{% endfor %}{% endif %}{{ ns.m or ns.u }}",
+     "image": "{% set ns = namespace(u='') %}{% if ep.image is defined and ep.image %}{% set ns.u = ep.image.original %}{% elif bg %}{% set ns.u = bg %}{% elif ok and tv.content.image %}{% set ns.u = tv.content.image.original %}{% endif %}{% set q = (show | lower | regex_replace('[^a-z0-9]', ''))[:12] %}{% for r in [it1 if it1 is defined else none, it2 if it2 is defined else none] %}{% if not ns.u and r is mapping and r.status == 200 %}{% set c = r.content if r.content is mapping else (r.content | from_json) %}{% for x in c.results | default([]) %}{% set nm = ((x.collectionName or x.trackName or '') | lower | regex_replace('[^a-z0-9]', '')) %}{% if not ns.u and x.artworkUrl100 is defined and q and q in nm %}{% set ns.u = x.artworkUrl100 | replace('100x100bb', '1200x1200bb') %}{% endif %}{% endfor %}{% endif %}{% endfor %}{{ ns.u }}",
+     "sn": "{{ ep.season if ep.season is defined else season }}"
+    }
+   },
+   {
+    "event": "astrion_@@KEY@@_now_playing",
+    "event_data": {
+     "playback": "{{ states('sensor.astrion_@@KEY@@_now_playing') if states('sensor.astrion_@@KEY@@_now_playing') in ['playing','paused'] else 'playing' }}",
+     "app_id": "com.netflix.ninja",
+     "app_name": "Netflix",
+     "app_logo": "",
+     "channel": "",
+     "video": "{{ state_attr('sensor.astrion_@@KEY@@_now_playing','video_format') or '' }}",
+     "raw_title": "",
+     "raw_series": "",
+     "title": "{{ ep_name }}",
+     "series": "{{ show }}",
+     "season": "{{ sn }}",
+     "episode": "{{ num }}",
+     "headline": "{{ show }}",
+     "subline": "{{ (('S' ~ sn ~ (' E' ~ num if num != '' else '') ~ ' · ') if sn | string != '' else '') ~ ep_name }}",
+     "image": "{% set u = image | trim %}{% if u %}{{ u }}{% else %}{% set svg = \"<svg xmlns='http://www.w3.org/2000/svg' data-astrion='chan' viewBox='0 0 640 300'><defs><linearGradient id='g' x1='0' x2='1'><stop offset='0' stop-color='#101216'/><stop offset='1' stop-color='#2a0a0c'/></linearGradient></defs><rect width='640' height='300' fill='url(#g)'/></svg>\" %}{{ 'data:image/svg+xml,' ~ (svg | urlencode) }}{% endif %}"
+    }
+   },
+   {
+    "action": "input_text.set_value",
+    "target": {
+     "entity_id": "input_text.astrion_@@KEY@@_netflix_last_seen"
+    },
+    "data": {
+     "value": "{{ (first.text or text)[:250] }}"
+    }
+   }
+  ],
+  "mode": "single",
+  "max_exceeded": "silent"
+ },
+ "lookups": {
+  "astrion_netflix_viewed": {
+   "url": "https://www.netflix.com/settings/viewed",
+   "method": "get",
+   "timeout": 20,
+   "headers": {
+    "Cookie": "!secret astrion_netflix_cookie",
+    "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0 Safari/537.36",
+    "Accept-Language": "en-US,en;q=0.9"
+   }
+  }
+ }
+}

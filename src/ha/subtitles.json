@@ -1,0 +1,47 @@
+{
+ "id": "astrion_@@KEY@@_subtitles",
+ "alias": "Astrion - @@NAME@@ subtitles",
+ "description": "HBO Max: works its Audio/Subtitles menu. Other apps: the TV's own captions setting.",
+ "triggers": [
+  {
+   "trigger": "state",
+   "entity_id": "input_boolean.astrion_@@KEY@@_subtitles",
+   "to": [
+    "on",
+    "off"
+   ]
+  }
+ ],
+ "conditions": [],
+ "actions": [
+  {
+   "action": "androidtv.adb_command",
+   "target": {
+    "entity_id": "@@ADB@@"
+   },
+   "data": {
+    "command": "settings put secure accessibility_captioning_enabled {{ 1 if trigger.to_state.state == 'on' else 0 }}"
+   }
+  },
+  {
+   "if": [
+    {
+     "condition": "template",
+     "value_template": "{{ state_attr('@@PLAYER@@','app_id') == 'com.wbd.stream' }}"
+    }
+   ],
+   "then": [
+    {
+     "action": "androidtv.adb_command",
+     "target": {
+      "entity_id": "@@ADB@@"
+     },
+     "data": {
+      "command": "{% set on = trigger.to_state.state == 'on' %}k(){ input keyevent $1; sleep 0.6; }; k DPAD_UP; k DPAD_UP; k DPAD_RIGHT; k DPAD_CENTER; sleep 0.4; k DPAD_RIGHT; {% if on %}k DPAD_DOWN; {% endif %}k DPAD_CENTER; k BACK"
+     }
+    }
+   ]
+  }
+ ],
+ "mode": "queued"
+}
