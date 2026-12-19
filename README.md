@@ -15,18 +15,25 @@ It runs on [Harmonium](https://github.com/skavan/harmonium), a free add-on made 
 
 ## What you need
 
-- Home Assistant that you can sign in to as an administrator, with [HACS](https://hacs.xyz) installed.
-- Your TVs already added to Home Assistant, or ready to add.
-- A computer with Claude Code and [Node.js](https://nodejs.org) 22 or newer.
-- A way to copy files into Home Assistant, such as the Samba share or Studio Code Server add-on.
+- Home Assistant OS that you can sign in to as an administrator, with [HACS](https://hacs.xyz) installed.
+- Your TVs already added to Home Assistant, or ready to add. The wizard links to the right pages.
+- A Windows PC or a Mac on the same network.
 
-## How to install it
+## How to install it: the setup wizard
 
 1. Make a full Home Assistant backup (Settings → System → Backups).
-2. Unzip this folder on your computer.
-3. Open Claude Code in this folder and say: **"Set up this remote kit for me."**
+2. From the newest release on the **Releases** page, download:
+   - Windows: `Astrion-Setup-Windows.exe`. Run it. If Windows says it protected your PC, click **More info → Run anyway** (the app isn't signed).
+   - Mac: `Astrion-Setup-Mac.zip`. Unzip it and open **Astrion Setup**. macOS will block it the first time because it isn't signed: open **System Settings → Privacy & Security**, scroll down, and click **Open Anyway**.
+3. A setup page opens in your browser. It asks for your Home Assistant address and an access token, finds your TVs, and asks a few questions.
+4. Optional, on the same page: the recently watched row for Android TVs (the wizard installs a small app on the TV for you), and Netflix, Prime Video and Hulu watch history using your own sign-in cookies. Read the warning there first: a cookie works like a password.
+5. Press **Install**. The wizard copies everything into Home Assistant, adds the screens to Harmonium, restarts Home Assistant once, and makes an **Astrion Remote** dashboard.
 
-Claude reads `CLAUDE.md`, asks about your TVs, and goes one step at a time. You do the sign-ins, the prompts on your TVs, and the access token. Never paste the token into the chat.
+The wizard needs Home Assistant OS, because it copies files with the File editor add-on (it offers to install that). It remembers your answers on your computer, but never your token or cookies.
+
+## Other way: with Claude Code
+
+If you don't have Home Assistant OS, or you'd rather go step by step: unzip the source code, open Claude Code in that folder, and say **"Set up this remote kit for me."** Claude follows `CLAUDE.md`. You'll need [Node.js](https://nodejs.org) 22 or newer and a way to copy files into Home Assistant, such as the Samba share. You do the sign-ins, the prompts on your TVs, and the access token. Never paste the token into the chat.
 
 ## Good to know
 
@@ -40,9 +47,8 @@ Claude reads `CLAUDE.md`, asks about your TVs, and goes one step at a time. You 
 
 New versions are listed on the repository's **Releases** page, and `CHANGELOG.md` says what changed. To update:
 
-1. Download the newest release's zip and unzip it into a new folder. If you cloned the repository with git, run `git pull` instead.
-2. Copy your `kit.config.json` from the old folder into the new one. Your settings are kept; nothing needs to be filled in again.
-3. Open Claude Code in the new folder and say "update the kit". It follows the "Updating to a new version" steps in `CLAUDE.md`.
+- **With the wizard:** download the newest setup file and run it. It remembers your answers. Connect, check them, and press **Install**. That's the whole update.
+- **With Claude Code:** download the newest source zip and unzip it into a new folder (or `git pull`). Copy your `kit.config.json` from the old folder into the new one, open Claude Code there, and say "update the kit". It follows "Updating to a new version" in `CLAUDE.md`.
 
 On GitHub you can click **Watch → Custom → Releases** to get an email when a new version comes out.
 

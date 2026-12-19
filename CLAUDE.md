@@ -2,6 +2,8 @@
 
 You are installing a TV remote into this person's Home Assistant. Work through the steps in order. Finish and check each one before the next. Explain things in plain words; they may not be technical.
 
+If they have Home Assistant OS and just want it installed, suggest the setup wizard first (README.md). It does steps 4 to 7 and the recently watched app for them. Use this guide when they prefer it, when they are not on Home Assistant OS, or when the wizard stops with a problem.
+
 ## Rules
 
 - **Secrets.** Never ask for a password or token in chat, and never print one. They create a long-lived token themselves (their Home Assistant profile → Security) and set `HA_URL` and `HA_TOKEN` in the terminal you run commands from. Suggest they delete the token when setup is done.
@@ -25,6 +27,7 @@ You are installing a TV remote into this person's Home Assistant. Work through t
 | `NOW-PLAYING.md` | Setup for each streaming service. Use it after step 7. |
 | `src/` | The page and the Home Assistant templates. |
 | `optional/watch-next/` | Source of a small Android TV app for the recently watched row. |
+| `wizard/` | The setup wizard (`node wizard/wizard.cjs`), and the built recently watched app it installs. The release exe and Mac app run the same file. |
 
 ## Step 1. Look at what they have
 

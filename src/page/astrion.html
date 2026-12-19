@@ -1065,7 +1065,7 @@
         return { remote: c.dpad, keys: k, id: c.dpad + '|' + JSON.stringify(k) };
       } catch (e) { return null; }
     };
-    const STEP = 46, TAP = 10;
+    const STEP = 34, TAP = 8;
     let seen = null;
     function send(remote, command) {
       const hass = homeAssistant();

@@ -1,0 +1,262 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Astrion Remote setup</title>
+<style>
+  :root { color-scheme: dark; --bg: #111317; --card: #1a1d23; --line: #2c3139; --text: #eceef2; --dim: #9aa3ae; --accent: #ffb84d; --ok: #59c27a; --warn: #e6b84a; --bad: #ef6b6b; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text); font: 15px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif; }
+  main { max-width: 820px; margin: 0 auto; padding: 28px 18px 80px; }
+  h1 { font-size: 26px; margin: 0 0 4px; }
+  h2 { font-size: 18px; margin: 0 0 10px; }
+  .sub { color: var(--dim); margin: 0 0 22px; }
+  section { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 18px; margin: 0 0 16px; }
+  section[hidden] { display: none; }
+  label { display: block; margin: 10px 0 4px; font-weight: 600; font-size: 14px; }
+  input[type=text], input[type=password], input[type=url], select { width: 100%; padding: 9px 10px; border-radius: 8px; border: 1px solid var(--line); background: #0f1115; color: var(--text); font: inherit; }
+  .row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .row3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+  button { background: var(--accent); color: #1b1300; border: 0; border-radius: 9px; padding: 10px 18px; font: 600 15px system-ui, sans-serif; cursor: pointer; }
+  button.plain { background: transparent; color: var(--accent); border: 1px solid #5a4724; }
+  button:disabled { opacity: .5; cursor: default; }
+  .hint { color: var(--dim); font-size: 13px; margin: 4px 0 0; }
+  .check { display: flex; gap: 10px; align-items: flex-start; padding: 6px 0; }
+  .check input { margin-top: 4px; }
+  .tv { border: 1px solid var(--line); border-radius: 10px; padding: 12px; margin: 10px 0; }
+  .tv.off { opacity: .55; }
+  .tv h3 { margin: 0; font-size: 15px; display: flex; gap: 10px; align-items: center; }
+  .tag { font-size: 12px; color: var(--dim); font-weight: 500; }
+  ul.status { list-style: none; padding: 0; margin: 0; }
+  ul.status li { padding: 4px 0; }
+  .ok { color: var(--ok); } .warn { color: var(--warn); } .bad, .error { color: var(--bad); } .note { color: var(--dim); }
+  details { margin: 8px 0; } summary { cursor: pointer; color: var(--accent); }
+  #log { background: #0c0e11; border: 1px solid var(--line); border-radius: 10px; padding: 10px; min-height: 120px; max-height: 360px; overflow: auto; font: 13px/1.5 ui-monospace, Consolas, monospace; white-space: pre-wrap; }
+  .err { color: var(--bad); margin-top: 8px; }
+  a { color: var(--accent); }
+  ol li { margin: 4px 0; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Astrion Remote setup</h1>
+  <p class="sub" id="intro">Puts a TV remote for all your TVs into Home Assistant. Version <span id="ver"></span>.</p>
+
+  <section id="s-connect">
+    <h2>1. Connect to Home Assistant</h2>
+    <p class="hint">Make a full backup first: Settings → System → Backups. The wizard changes Home Assistant's files and restarts it.</p>
+    <label for="url">Home Assistant address</label>
+    <input id="url" type="text" value="http://homeassistant.local:8123">
+    <label for="token">Access token</label>
+    <input id="token" type="password" autocomplete="off">
+    <details><summary>How to make an access token</summary>
+      <ol><li>In Home Assistant, click your name at the bottom left.</li><li>Open the <b>Security</b> tab.</li><li>At the bottom, <b>Create token</b>. Name it "Astrion setup".</li><li>Copy it and paste it above. It is shown only once.</li></ol>
+      <p class="hint">The token stays on this computer and goes only to your Home Assistant. You can delete it there when setup is done.</p></details>
+    <p><button id="connect">Connect</button></p>
+    <div class="err" id="connect-err"></div>
+  </section>
+
+  <section id="s-checks" hidden>
+    <h2>2. What Home Assistant needs</h2>
+    <ul class="status" id="checks"></ul>
+    <p class="hint">Fix anything marked with a cross, then press <b>Check again</b>. Buttons open the right page in Home Assistant.</p>
+    <p><button class="plain" id="recheck">Check again</button></p>
+  </section>
+
+  <section id="s-tvs" hidden>
+    <h2>3. Your TVs</h2>
+    <p class="hint">Found in Home Assistant. Untick any you don't want on the remote. "Debugging" (Android Debug Bridge) gives Now Playing details and the recently watched row; leave it on "none" if a TV doesn't have it.</p>
+    <div id="tvs"></div>
+    <label for="start">Show this TV first</label>
+    <select id="start"></select>
+  </section>
+
+  <section id="s-options" hidden>
+    <h2>4. Options</h2>
+    <div class="check"><input type="checkbox" id="f-np" checked><div><b>Now Playing details</b><div class="hint">Show, season, episode and a picture. To find them, Home Assistant sends the title that is playing to public sites (TVmaze, Apple, JustWatch, IMDb, ESPN, TheAudioDB, YouTube). No account is used.</div></div></div>
+    <div class="check"><input type="checkbox" id="f-guide"><div><b>YouTube TV guide button</b><div class="hint">Only if you have YouTube TV.</div></div></div>
+    <div id="picture-row"><label for="picture">Remote picture</label>
+      <select id="picture"><option value="photo">Photo with app logos</option><option value="plain">Simple drawing with words</option></select></div>
+    <label>Colored keys</label>
+    <div class="row" id="colors"></div>
+    <details><summary>Shortcut keys (Light, Cover, Music, Climate)</summary>
+      <p class="hint">A dashboard path like <code>/lovelace/lights</code>. Leave empty if you don't use one.</p>
+      <div class="row" id="shortcuts"></div></details>
+  </section>
+
+  <section id="s-watch" hidden>
+    <h2>5. Recently watched and your streaming accounts</h2>
+    <h3 style="font-size:15px;margin:6px 0">Recently watched row (Android TV)</h3>
+    <p class="hint">A small app goes onto each ticked TV so the remote can read the TV's "Continue watching" list. It has no internet access. The wizard installs it through Home Assistant's debugging connection, so the TV needs debugging set up and switched on.</p>
+    <div id="watch-tvs"></div>
+    <h3 style="font-size:15px;margin:16px 0 6px">Netflix, Prime Video and Hulu</h3>
+    <p class="hint">These apps don't tell the TV what's playing. The remote can read your own watch history instead, using your signed-in browser cookie for that site. <b>A cookie works like a password</b>: anyone who has it can use your account, and the Amazon one covers shopping too. It is saved only in Home Assistant's <code>secrets.yaml</code> (and its backups). Skip any you're not comfortable with.</p>
+    <div id="services"></div>
+    <details><summary>How to copy a cookie</summary>
+      <ol><li>On a computer, in Chrome or Edge, sign in and open the page: Netflix <code>netflix.com/settings/viewed</code> (pick the profile you use on the TV first), Prime Video <code>amazon.com/gp/video/settings/watch-history</code>, Hulu <code>hulu.com/hub/home</code>.</li>
+      <li>Press <b>F12</b>, click <b>Network</b>, then press <b>F5</b>.</li>
+      <li>Click the request named <code>viewed</code> (Netflix) or <code>watch-history</code> (Prime). For Hulu, type <code>discover.hulu.com</code> in the filter box and click any result.</li>
+      <li>Under <b>Request Headers</b>, right-click the value of <b>Cookie</b> and copy it. Paste it here.</li>
+      <li>Afterwards, copy any other word so the cookie isn't left on your clipboard.</li></ol></details>
+  </section>
+
+  <section id="s-install" hidden>
+    <h2>6. Install</h2>
+    <p class="hint">The wizard builds the remote, copies it into Home Assistant, adds the screens to Harmonium, restarts Home Assistant and makes an "Astrion Remote" dashboard. A copy of your Harmonium settings is saved on this computer first.</p>
+    <p><button id="install">Install</button> <button class="plain" id="quit" hidden>Close the wizard</button></p>
+    <div id="log" hidden></div>
+    <p id="done" hidden></p>
+  </section>
+</main>
+<script>
+const KEY = '@@KEY@@';
+const $ = id => document.getElementById(id);
+const api = (p, body) => fetch(p, { method: 'POST', headers: { 'X-Key': KEY, 'Content-Type': 'application/json' }, body: JSON.stringify(body || {}) })
+  .then(async r => { const j = await r.json().catch(() => ({})); if (!r.ok) throw new Error(j.error || 'Error ' + r.status); return j; });
+const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
+setInterval(() => api('/api/ping').catch(() => {}), 60000);
+
+let info = {}, found = null, saved = null;
+const JOBS = { last_app: 'Last app', next_episode: 'Next episode', subtitles: 'Subtitles', sleep: 'Sleep timer', app_switcher: 'App switcher (Apple TV)', quick_settings: 'Quick settings', rewind: 'Rewind', play_pause: 'Play / pause', forward: 'Forward', '': 'Nothing' };
+const COLORS = { red: 'last_app', green: 'next_episode', blue: 'subtitles', yellow: 'sleep' };
+
+api('/api/start').then(j => {
+  info = j; saved = j.saved; $('ver').textContent = j.kitVersion || '';
+  if (!j.hasPhoto) $('picture-row').hidden = true;
+  if (saved) { $('url').value = saved.url || $('url').value; $('intro').textContent = `Your last setup is remembered (version ${saved.kitVersion || '?'}). Connect, check the answers, and press Install to update to version ${j.kitVersion}.`; }
+});
+
+async function connect() {
+  $('connect-err').textContent = ''; $('connect').disabled = true; $('connect').textContent = 'Connecting…';
+  try {
+    found = await api('/api/connect', { url: $('url').value, token: $('token').value });
+    showChecks(); showTvs(); showOptions(); showWatch();
+    for (const s of ['s-checks', 's-tvs', 's-options', 's-watch', 's-install']) $(s).hidden = false;
+    $('s-checks').scrollIntoView({ behavior: 'smooth' });
+  } catch (e) { $('connect-err').textContent = e.message; }
+  $('connect').disabled = false; $('connect').textContent = 'Connect';
+}
+$('connect').onclick = connect; $('recheck').onclick = connect;
+
+function my(path) { return found.url + '/_my_redirect/' + path; }
+function showChecks() {
+  const c = found.checks, li = [];
+  const line = (ok, text, fix) => li.push(`<li><span class="${ok ? 'ok' : 'bad'}">${ok ? '✓' : '✗'}</span> ${text}${!ok && fix ? ' — ' + fix : ''}</li>`);
+  li.push(`<li class="ok">✓ Connected to Home Assistant ${esc(c.version)}</li>`);
+  line(c.supervisor, 'Home Assistant OS (needed to copy files)', 'This wizard needs Home Assistant OS or Supervised. On other installs, follow CLAUDE.md instead.');
+  if (c.supervisor) line(c.fileEditor === 'running' && found.filesOk === true, 'File editor add-on', c.fileEditor === 'running' ? esc(found.filesOk) : `<button class="plain" onclick="fileEditor(this)">${c.fileEditor === 'missing' ? 'Install and start it' : 'Start it'}</button>`);
+  line(c.hacs, 'HACS', '<a target="_blank" href="https://hacs.xyz/docs/use/">Install HACS</a>');
+  line(c.harmonium && c.harmonium, 'Harmonium', `<a target="_blank" href="${my('hacs_repository?owner=skavan&repository=harmonium&category=integration')}">Get it in HACS</a>, restart, then <a target="_blank" href="${my('config_flow_start?domain=harmonium')}">add the Harmonium integration</a>`);
+  line(c.androidtv_remote || c.apple_tv, 'At least one TV integration (Android TV Remote or Apple TV)', `<a target="_blank" href="${my('config_flow_start?domain=androidtv_remote')}">Add Android TV Remote</a> · <a target="_blank" href="${my('config_flow_start?domain=apple_tv')}">Add Apple TV</a>`);
+  li.push(`<li><span class="${c.androidtv ? 'ok' : 'warn'}">${c.androidtv ? '✓' : '•'}</span> Android Debug Bridge (optional, for Android TVs: Now Playing details and recently watched)${c.androidtv ? '' : ` — <a target="_blank" href="${my('config_flow_start?domain=androidtv')}">Add it</a>. On the TV first: Settings → System → About, press "Android TV OS build" 7 times, then turn on Network debugging in Developer options.`}</li>`);
+  $('checks').innerHTML = li.join('');
+  window.ready = c.supervisor && c.fileEditor === 'running' && found.filesOk === true && c.harmonium && found.tvs.length > 0;
+  $('install').disabled = !window.ready;
+  if (!found.tvs.length) $('tvs').innerHTML = '<p class="warn">No TVs found yet. Add the Android TV Remote or Apple TV integration, then press Check again.</p>';
+}
+async function fileEditor(btn) {
+  btn.disabled = true; btn.textContent = 'Installing… (can take a few minutes)';
+  try { await api('/api/file-editor'); await connect(); } catch (e) { btn.textContent = e.message; }
+}
+
+const opt = (list, val, none) => (none ? `<option value="">${none}</option>` : '') + list.map(o => `<option value="${esc(o.id)}"${o.id === val ? ' selected' : ''}>${esc(o.name)} (${esc(o.id)})</option>`).join('');
+function savedTv(t) { return saved?.tvs?.find(s => s.remote === t.remote); }
+function showTvs() {
+  if (!found.tvs.length) return;
+  $('tvs').innerHTML = found.tvs.map((t, i) => {
+    const s = savedTv(t) || {}, android = t.type === 'android_tv';
+    const adb = s.adb ?? t.adb, inc = saved ? !!s.include : true;
+    return `<div class="tv${inc ? '' : ' off'}" data-i="${i}">
+      <h3><input type="checkbox" class="inc"${inc ? ' checked' : ''}> ${esc(t.name)} <span class="tag">${android ? 'Google TV / Android TV' : 'Apple TV'} · ${esc(t.model)}</span></h3>
+      <div class="row"><div><label>Name on the remote</label><input type="text" class="name" value="${esc(s.name || t.name)}"></div>
+      <div><label>Sound comes through</label><select class="volume">${opt(found.players.filter(p => p.id !== t.player), s.volume, 'The TV itself')}</select></div></div>
+      ${android ? `<div class="row"><div><label>Debugging (Android Debug Bridge)</label><select class="adb">${opt(found.adbs, adb, 'none')}</select></div>
+      <div><label>Plex on this TV (optional)</label><select class="plex">${opt(found.plex, s.plex, 'none')}</select></div></div>` : ''}
+    </div>`;
+  }).join('');
+  for (const el of document.querySelectorAll('.tv')) {
+    el.querySelector('.inc').onchange = e => { el.classList.toggle('off', !e.target.checked); fillStart(); showWatch(); };
+    el.querySelector('.name').oninput = () => { fillStart(); showWatch(); };
+    el.querySelector('.adb')?.addEventListener('change', showWatch);
+  }
+  fillStart();
+}
+function tvAnswers() {
+  return [...document.querySelectorAll('.tv')].map(el => {
+    const t = found.tvs[el.dataset.i], s = savedTv(t) || {};
+    return { ...t, include: el.querySelector('.inc').checked, name: el.querySelector('.name').value.trim() || t.name, key: s.key || t.key,
+      volume: el.querySelector('.volume').value, adb: el.querySelector('.adb')?.value || '', plex: el.querySelector('.plex')?.value || '',
+      vidhub: s.vidhub || '', appleTvApp: s.appleTvApp || '', watchNextInstalled: !!s.watchNextInstalled,
+      watchNext: !!document.querySelector(`.wn[data-r="${CSS.escape(t.remote)}"]`)?.checked };
+  });
+}
+function fillStart() {
+  const list = tvAnswers().filter(t => t.include), cur = $('start').value || saved?.start;
+  $('start').innerHTML = list.map(t => `<option value="${esc(t.key)}"${t.key === cur ? ' selected' : ''}>${esc(t.name)}</option>`).join('');
+}
+function showOptions() {
+  const f = saved?.features || {};
+  if (saved) { $('f-np').checked = f.nowPlaying !== false; $('f-guide').checked = !!f.liveGuide; if (saved.picture) $('picture').value = saved.picture; }
+  const scripts = (found.scripts || []).map(s => [`run:${s.id}`, 'Run ' + s.name]);
+  $('colors').innerHTML = Object.entries(COLORS).map(([c, d]) => {
+    const v = saved?.colorKeys?.[c], cur = typeof v === 'object' && v ? 'run:' + v.run : (v ?? d);
+    return `<div><label style="text-transform:capitalize">${c}</label><select data-c="${c}">${Object.entries(JOBS).concat(scripts).map(([k, n]) => `<option value="${esc(k)}"${k === cur ? ' selected' : ''}>${esc(n)}</option>`).join('')}</select></div>`;
+  }).join('');
+  $('shortcuts').innerHTML = ['light', 'cover', 'music', 'climate'].map(k => `<div><label style="text-transform:capitalize">${k}</label><input type="text" data-s="${k}" value="${esc(saved?.shortcuts?.[k] || '')}"></div>`).join('');
+}
+function showWatch() {
+  const tvs = tvAnswers().filter(t => t.include && t.type === 'android_tv');
+  $('watch-tvs').innerHTML = !info.hasApk ? '<p class="warn">This copy of the kit has no recently watched app.</p>'
+    : tvs.length ? tvs.map(t => `<div class="check"><input type="checkbox" class="wn" data-r="${esc(t.remote)}"${t.adb ? '' : ' disabled'}${t.adb && !t.watchNextInstalled ? ' checked' : ''}><div><b>${esc(t.name)}</b>
+      <div class="hint">${!t.adb ? 'Needs debugging (Android Debug Bridge) first.' : t.watchNextInstalled ? 'Already installed. Tick to install it again.' : 'The TV must be on.'}</div></div></div>`).join('')
+    : '<p class="hint">No Android TVs picked.</p>';
+  const names = { netflix: 'Netflix', primevideo: 'Prime Video', hulu: 'Hulu' };
+  if (!$('services').dataset.done) {
+    $('services').dataset.done = 1;
+    $('services').innerHTML = Object.entries(names).map(([k, n]) => {
+      const has = found.secretsHave?.[k], on = saved ? !!saved.services?.[k] : false;
+      return `<div class="check"><input type="checkbox" class="svc" data-s="${k}"${on ? ' checked' : ''}><div style="flex:1"><b>${n}</b>
+        <input type="password" class="cookie" data-s="${k}" autocomplete="off" placeholder="${has ? 'A cookie is already saved. Leave empty to keep it.' : 'Paste the cookie here'}">
+        </div></div>`;
+    }).join('');
+    for (const i of document.querySelectorAll('.cookie')) i.oninput = () => { if (i.value) document.querySelector(`.svc[data-s="${i.dataset.s}"]`).checked = true; };
+  }
+}
+
+$('install').onclick = async () => {
+  if (!confirm('Install now? Home Assistant will restart once. Make sure you have a backup.')) return;
+  const colorKeys = {};
+  for (const s of document.querySelectorAll('[data-c]')) colorKeys[s.dataset.c] = s.value.startsWith('run:') ? { label: (s.selectedOptions[0].textContent.replace(/^Run /, '')).slice(0, 10), run: s.value.slice(4) } : s.value;
+  const services = {}, cookies = {};
+  for (const c of document.querySelectorAll('.svc')) services[c.dataset.s] = c.checked;
+  for (const c of document.querySelectorAll('.cookie')) if (c.value.trim() && services[c.dataset.s]) cookies[c.dataset.s] = c.value.trim();
+  for (const [k, on] of Object.entries(services)) if (on && !cookies[k] && !found.secretsHave?.[k]) return alert('Paste the cookie for ' + k + ', or untick it.');
+  const answers = { tvs: tvAnswers(), start: $('start').value, features: { nowPlaying: $('f-np').checked, liveGuide: $('f-guide').checked },
+    picture: $('picture').value, colorKeys, services, tabs: saved?.tabs || [], appKeys: saved?.appKeys || {},
+    shortcuts: Object.fromEntries([...document.querySelectorAll('[data-s]')].filter(i => i.tagName === 'INPUT' && i.type === 'text').map(i => [i.dataset.s, i.value.trim()])) };
+  $('install').disabled = true; $('log').hidden = false; $('log').textContent = '';
+  try {
+    const { job } = await api('/api/install', { answers, cookies });
+    for (const c of document.querySelectorAll('.cookie')) c.value = '';
+    let from = 0;
+    for (;;) {
+      await new Promise(r => setTimeout(r, 1200));
+      const p = await api('/api/progress', { job, from }).catch(() => null);
+      if (!p) continue;
+      for (const l of p.log) { const d = document.createElement('div'); d.className = l.kind; d.textContent = l.text; $('log').append(d); }
+      from += p.log.length; $('log').scrollTop = 1e9;
+      if (p.done) {
+        $('done').hidden = false;
+        $('done').innerHTML = p.ok ? `<b class="ok">Installed.</b> <a target="_blank" href="${esc(p.dashboard)}">Open the Astrion Remote</a>. You can delete the access token in Home Assistant now.`
+          : '<b class="bad">Stopped.</b> Read the last line above. Fix it and press Install again; it is safe to repeat.';
+        $('install').disabled = false; $('quit').hidden = false;
+        break;
+      }
+    }
+  } catch (e) { $('log').textContent += '\n' + e.message; $('install').disabled = false; }
+};
+$('quit').onclick = () => { api('/api/quit').finally(() => { document.body.innerHTML = '<main><h1>You can close this tab.</h1></main>'; }); };
+</script>
+</body>
+</html>
