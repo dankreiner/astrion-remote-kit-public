@@ -1,5 +1,5 @@
 # Builds Astrion-Setup-Mac.dmg on a real Mac from the release's Astrion-Setup-Mac.zip,
-# checks the app starts there, and adds the .dmg to the same release.
+# checks the app starts there, adds the .dmg to the same release, then removes the zip.
 name: Mac disk image
 on:
   release:
@@ -48,3 +48,5 @@ jobs:
           hdiutil create -volname "Astrion Setup" -srcfolder stage -ov -format UDZO Astrion-Setup-Mac.dmg
           hdiutil verify Astrion-Setup-Mac.dmg
           gh release upload "$TAG" Astrion-Setup-Mac.dmg --clobber -R "$GITHUB_REPOSITORY"
+      - name: Remove the zip (the .dmg replaces it)
+        run: gh release delete-asset "$TAG" Astrion-Setup-Mac.zip -y -R "$GITHUB_REPOSITORY"
