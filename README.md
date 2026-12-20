@@ -24,7 +24,7 @@ It runs on [Harmonium](https://github.com/skavan/harmonium), a free add-on made 
 1. Make a full Home Assistant backup (Settings → System → Backups).
 2. From the newest release on the **Releases** page, download:
    - Windows: `Astrion-Setup-Windows.exe`. Run it. If Windows says it protected your PC, click **More info → Run anyway** (the app isn't signed).
-   - Mac: `Astrion-Setup-Mac.zip`. Unzip it and open **Astrion Setup**. macOS will block it the first time because it isn't signed: open **System Settings → Privacy & Security**, scroll down, and click **Open Anyway**.
+   - Mac: `Astrion-Setup-Mac.dmg`. Open it and drag **Astrion Setup** to Applications, then open it from there. macOS will block it the first time because it isn't signed: open **System Settings → Privacy & Security**, scroll down, and click **Open Anyway**. (`Astrion-Setup-Mac.zip` is the same app, if you prefer a zip.)
 3. A setup page opens in your browser. It asks for your Home Assistant address and an access token, finds your TVs, and asks a few questions.
 4. Optional, on the same page: the recently watched row for Android TVs (the wizard installs a small app on the TV for you), and Netflix, Prime Video and Hulu watch history using your own sign-in cookies. Read the warning there first: a cookie works like a password.
 5. Press **Install**. The wizard copies everything into Home Assistant, adds the screens to Harmonium, restarts Home Assistant once, and makes an **Astrion Remote** dashboard.

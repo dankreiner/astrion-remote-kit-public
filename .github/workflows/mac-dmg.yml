@@ -1,0 +1,50 @@
+# Builds Astrion-Setup-Mac.dmg on a real Mac from the release's Astrion-Setup-Mac.zip,
+# checks the app starts there, and adds the .dmg to the same release.
+name: Mac disk image
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Release tag, for example v1.1.0
+        required: true
+permissions:
+  contents: write
+jobs:
+  dmg:
+    runs-on: macos-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+      TAG: ${{ github.event.release.tag_name || inputs.tag }}
+    steps:
+      - name: Get the Mac app
+        run: |
+          gh release download "$TAG" -R "$GITHUB_REPOSITORY" -p Astrion-Setup-Mac.zip
+          mkdir stage
+          ditto -x -k Astrion-Setup-Mac.zip stage
+          ls -la stage "stage/Astrion Setup.app/Contents/MacOS" "stage/Astrion Setup.app/Contents/Resources"
+      - name: Check the app starts on this Mac
+        run: |
+          check() {
+            rm -f "$HOME/Library/Logs/Astrion Setup.log"
+            ASTRION_NO_BROWSER=1 ASTRION_WIZARD_PORT=8790 "$@" &
+            for i in $(seq 1 30); do K=$(grep -o 'k=[0-9a-f]*' "$HOME/Library/Logs/Astrion Setup.log" 2>/dev/null | cut -c3-); [ -n "$K" ] && break; sleep 1; done
+            cat "$HOME/Library/Logs/Astrion Setup.log"
+            curl -sf -X POST -H "X-Key: $K" http://127.0.0.1:8790/api/start
+            echo
+            curl -s -X POST -H "X-Key: $K" http://127.0.0.1:8790/api/quit || true
+            sleep 2
+          }
+          mkdir -p "$HOME/Library/Logs"
+          check "stage/Astrion Setup.app/Contents/MacOS/astrion-setup"
+          if arch -x86_64 /usr/bin/true 2>/dev/null; then
+            echo "Intel build under Rosetta:"
+            check arch -x86_64 "stage/Astrion Setup.app/Contents/MacOS/astrion-setup"
+          fi
+      - name: Make the disk image
+        run: |
+          ln -s /Applications stage/Applications
+          hdiutil create -volname "Astrion Setup" -srcfolder stage -ov -format UDZO Astrion-Setup-Mac.dmg
+          hdiutil verify Astrion-Setup-Mac.dmg
+          gh release upload "$TAG" Astrion-Setup-Mac.dmg --clobber -R "$GITHUB_REPOSITORY"
