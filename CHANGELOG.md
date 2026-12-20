@@ -2,7 +2,7 @@
 
 ## 1.1.0 (December 19, 2026)
 
-- Setup wizard for Windows (`Astrion-Setup-Windows.exe`) and Mac (`Astrion-Setup-Mac.zip`). It finds your TVs, installs everything into Home Assistant, makes the dashboard, and remembers your answers for updates.
+- Setup wizard for Windows (`Astrion-Setup-Windows.exe`) and Mac (`Astrion-Setup-Mac.dmg`). It finds your TVs, installs everything into Home Assistant, makes the dashboard, and remembers your answers for updates.
 - The wizard installs the recently watched app on your Android TVs, and saves your own Netflix, Prime Video and Hulu cookies into Home Assistant for watch history.
 - The swipe pad needs a shorter slide for each step, so it reacts to lighter swipes.
 
