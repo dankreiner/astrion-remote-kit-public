@@ -37,7 +37,7 @@ If you don't have Home Assistant OS, or you'd rather go step by step: unzip the 
 
 ## Good to know
 
-- **It looks things up online.** To find episodes and pictures, Home Assistant sends the title that is playing to TVmaze, Apple, JustWatch, IMDb, ESPN, TheAudioDB and YouTube. None of these need an account. To turn it off, set `nowPlaying` to `false`.
+- **It looks things up online.** To find episodes and pictures, Home Assistant sends the title that is playing to TVmaze, Apple, JustWatch, IMDb, ESPN, TheAudioDB, YouTube and Rotten Tomatoes. None of these need an account. To turn it off, set `nowPlaying` to `false`.
 - **Netflix, Prime Video and Hulu need extra setup.** Those apps hide what is playing. You can let the kit read your own watch history instead, but that means storing a sign-in cookie in Home Assistant. `NOW-PLAYING.md` explains the risk. Without it, the tile shows only the app's name.
 - **Android TVs need network debugging** for the full feature set. It lets devices you approve on your home network control the TV. Only approve your own Home Assistant, and never open that port to the internet.
 - **It was built against Harmonium 0.87.0.** A later Harmonium update could break parts of it.

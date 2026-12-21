@@ -80,6 +80,7 @@ const pkg = { automation: [], template: [], script: {}, rest_command: {}, input_
 const appleTvs = tvs.filter(tv => tv.type === 'apple_tv');
 const withPictures = features.nowPlaying && (adbTvs.length || appleTvs.length);
 if (withPictures) pkg.rest_command = JSON.parse(src('ha/lookups.json'));
+if (withPictures) pkg.script = { ...pkg.script, astrion_rt_scores: JSON.parse(src('ha/rt-scores.json')) };
 for (const tv of adbTvs) {
   if (features.nowPlaying) {
     const main = fill('now-playing.json', tv), blocks = [];

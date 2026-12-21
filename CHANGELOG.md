@@ -1,5 +1,11 @@
 # Changes
 
+## 1.2.0 (December 20, 2026)
+
+- Rotten Tomatoes scores, critics and audience, along the top of Now Playing for shows and movies. Nothing shows when the title or year does not match.
+- Fixed: the swipe pad could keep pressing a direction after you let go, if the screen redrew while your finger was down.
+- Fixed: touching the swipe pad, or Back and Home under it, now stops a running Rewind or Fast-forward, like the other keys do.
+
 ## 1.1.0 (December 19, 2026)
 
 - Setup wizard for Windows (`Astrion-Setup-Windows.exe`) and Mac (`Astrion-Setup-Mac.dmg`). It finds your TVs, installs everything into Home Assistant, makes the dashboard, and remembers your answers for updates.

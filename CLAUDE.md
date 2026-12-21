@@ -79,7 +79,7 @@ Copy `kit.config.example.json` to `kit.config.json`. For each TV:
 Then:
 
 - `start`: the key of the TV shown first.
-- `features.nowPlaying`: show, season, episode and picture. It sends titles to public websites (listed in README.md). Tell them, and let them choose.
+- `features.nowPlaying`: show, season, episode, picture and Rotten Tomatoes scores. It sends titles to public websites (listed in README.md). Tell them, and let them choose.
 - `features.compress`: makes the remote load faster. Keep it on.
 - `features.liveGuide`: YouTube TV guide button. Turn on only if they have YouTube TV.
 - `features.watchNext`: recently watched row. Leave off at first; see "Optional" below.

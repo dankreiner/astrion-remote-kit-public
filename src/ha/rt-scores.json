@@ -1,0 +1,87 @@
+{
+ "alias": "Astrion Rotten Tomatoes scores",
+ "description": "Returns the Rotten Tomatoes critics and audience scores for a title. Used by the remote page. Blank when the title or year does not match.",
+ "mode": "parallel",
+ "max": 4,
+ "fields": {
+  "title": {
+   "name": "Title",
+   "required": true,
+   "selector": {
+    "text": {}
+   }
+  },
+  "kind": {
+   "name": "Kind (show, movie or blank)",
+   "selector": {
+    "text": {}
+   }
+  }
+ },
+ "sequence": [
+  {
+   "action": "rest_command.astrion_rt_title",
+   "data": {
+    "q": "{{ title }}"
+   },
+   "response_variable": "jw",
+   "continue_on_error": true
+  },
+  {
+   "variables": {
+    "pick": "{% set q = title | lower | regex_replace('[^a-z0-9]', '') %}{% set want = kind | default('') | upper %}{% set ns = namespace(o={}) %}{% if jw is defined and jw.status == 200 and jw.content is mapping %}{% for e in ((jw.content.data or {}).popularTitles or {}).edges | default([]) %}{% set n = e.node %}{% if not ns.o and n.objectType in ['SHOW', 'MOVIE'] and want in ['', n.objectType] and n.content.title | lower | regex_replace('[^a-z0-9]', '') == q and n.content.originalReleaseYear %}{% set ns.o = {'type': 'tv' if n.objectType == 'SHOW' else 'm', 'year': n.content.originalReleaseYear | int, 'critics': n.content.scoring.tomatoMeter, 'certified': n.content.scoring.certifiedFresh == true} %}{% endif %}{% endfor %}{% endif %}{{ ns.o }}"
+   }
+  },
+  {
+   "if": [
+    {
+     "condition": "template",
+     "value_template": "{{ pick is mapping and pick.year is defined }}"
+    }
+   ],
+   "then": [
+    {
+     "variables": {
+      "slug": "{{ title | lower | replace('&', ' and ') | regex_replace(\"['’.]\", '') | slugify }}"
+     }
+    },
+    {
+     "action": "rest_command.astrion_rt_page",
+     "data": {
+      "path": "{{ pick.type }}/{{ slug }}"
+     },
+     "response_variable": "p1",
+     "continue_on_error": true
+    },
+    {
+     "action": "rest_command.astrion_rt_page",
+     "data": {
+      "path": "{{ pick.type }}/{{ slug }}_{{ pick.year }}"
+     },
+     "response_variable": "p2",
+     "continue_on_error": true
+    },
+    {
+     "variables": {
+      "result": "{% set ns = namespace(o={}) %}{% for p in [p1 | default({}), p2 | default({})] %}{% set c = p.content | default('') if p is mapping and p.status | default(0) == 200 else '' %}{% if c is string and c and not ns.o %}{% set y = c | regex_findall('\"releaseYear\":\"([0-9]{4})') %}{% if y and (y[0] | int - pick.year) | abs <= 1 %}{% set k = c | regex_findall('\"criticsScore\":[{][^}]*?\"scorePercent\":\"([0-9]+)%') %}{% set a = c | regex_findall('\"audienceScore\":[{][^}]*?\"scorePercent\":\"([0-9]+)%') %}{% set f = c | regex_findall('\"criticsScore\":[{][^}]*?\"certified\":(true|false)') %}{% set ns.o = {'critics': k[0] | int if k else pick.critics, 'audience': a[0] | int if a else none, 'certified': (f[0] == 'true') if f else false} %}{% endif %}{% endif %}{% endfor %}{% if ns.o %}{{ {'found': true, 'critics': ns.o.critics, 'audience': ns.o.audience, 'certified': ns.o.certified} }}{% else %}{{ {'found': true, 'critics': pick.critics, 'audience': none, 'certified': pick.certified} }}{% endif %}"
+     }
+    },
+    {
+     "stop": "Scores found",
+     "response_variable": "result"
+    }
+   ]
+  },
+  {
+   "variables": {
+    "result": {
+     "found": false
+    }
+   }
+  },
+  {
+   "stop": "No match",
+   "response_variable": "result"
+  }
+ ]
+}

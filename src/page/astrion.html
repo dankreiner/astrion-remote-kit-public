@@ -1066,7 +1066,9 @@
       } catch (e) { return null; }
     };
     const STEP = 34, TAP = 8;
-    let seen = null;
+    let seen = null, live = null;
+    for (const type of ['blur', 'pagehide']) window.addEventListener(type, () => { if (type === 'pagehide' || document.hidden) live?.__stop(); });
+    document.addEventListener('visibilitychange', () => { if (document.hidden) live?.__stop(); });
     function send(remote, command) {
       const hass = homeAssistant();
       if (hass) return hass.callService('remote', 'send_command', { command }, { entity_id: remote }).catch(() => {});
@@ -1085,6 +1087,7 @@
       const show = e => { const r = pad.getBoundingClientRect(); dot.style.transform = `translate(${e.clientX - r.left - 18}px, ${e.clientY - r.top - 18}px)`; };
       pad.__down = e => {
         if (id !== null) return;
+        if (googleRemotes.has(remote)) stopGoogleScrub(); // a touch also ends a running Rewind/Fast-forward
         id = e.pointerId; sx = ax = e.clientX; sy = ay = e.clientY; moved = false;
         try { pad.setPointerCapture(id); } catch (err) {}
         pad.classList.add('on'); show(e);
@@ -1104,9 +1107,10 @@
         tapHaptic(e, 'selection');
         stopRepeat(); holdDir = cmd; hx = e.clientX; hy = e.clientY;
         // repeats wait for the last press to finish, so a slower box never piles up moves after release
-        let busy = false;
+        let busy = false; const since = Date.now();
         holdTimer = setTimeout(() => { repeatTimer = setInterval(() => {
-          if (id === null || !holdDir) return stopRepeat();
+          // the screen can redraw under the finger and drop this pad; its release then never arrives, so stop here
+          if (id === null || !holdDir || !pad.isConnected || doc.hidden || Date.now() - since > 20000) return pad.__stop();
           if (busy) return;
           busy = true; Promise.resolve(send(remote, keys[holdDir])).finally(() => { busy = false; });
         }, 170); }, 420);
@@ -1119,6 +1123,8 @@
       };
       pad.addEventListener('pointerup', end);
       pad.addEventListener('pointercancel', end);
+      pad.addEventListener('lostpointercapture', end);
+      pad.__stop = () => { id = null; stopRepeat(); holdDir = null; pad.classList.remove('on'); };
       return pad;
     }
     function makeKeys(doc, p) {
@@ -1129,7 +1135,7 @@
         const b = doc.createElement('button');
         b.type = 'button'; b.dataset.command = command;
         b.innerHTML = '<span class="bob-key-icon">' + icon + '</span>' + label;
-        b.addEventListener('click', e => { tapHaptic(e); send(remote, command); });
+        b.addEventListener('click', e => { tapHaptic(e); if (googleRemotes.has(remote)) stopGoogleScrub(); send(remote, command); });
         row.append(b);
       }
       return row;
@@ -1138,12 +1144,13 @@
       const grid = doc.getElementById('grid'); if (!grid) return;
       const p = padFor();
       const old = doc.getElementById('bob-swipe'), oldKeys = doc.getElementById('bob-swipe-keys');
-      if (!p) { old?.remove(); oldKeys?.remove(); return; }
+      if (!p) { live?.__stop(); old?.remove(); oldKeys?.remove(); return; }
       const after = doc.getElementById('tile_now_playing');
       const first = grid.querySelector('.secgrid');
       if (old && old.dataset.pad === p.id && old.nextElementSibling === oldKeys && (after ? old.previousElementSibling === after : !old.previousElementSibling && old.parentElement === (first || grid))) return;
       old?.remove(); oldKeys?.remove();
-      const pad = makePad(doc, p);
+      live?.__stop();
+      const pad = live = makePad(doc, p);
       // no Now Playing tile: top of the first section
       if (after) after.after(pad); else (first || grid).prepend(pad);
       pad.after(makeKeys(doc, p));
@@ -1587,6 +1594,63 @@
       if (l.includes('pcm') || l.includes('stereo')) return 'pcm';
       return '';
     };
+    // Home Assistant looks the title up (script.astrion_rt_scores); each answer is kept on this device for a while.
+    const rtBusy = new Set();
+    const rtSkip = /^(spotify|youtube|youtube music|instagram|espn|dazn|music|google tv|android tv|home|home screen)$/i;
+    const rtIcons = {
+      fresh: '<path d="M12 7.2c5.2-1.6 9 1.3 9 6 0 4.9-4 8.3-9 8.3s-9-3.4-9-8.3c0-4.7 3.8-7.600 9-6z" fill="#fa320a"/><path d="M12.3 7.4c-1.700-2-4.200-2.300-6-1.3 1.700.3 2.500 1.100 3 2.300 1.100-.2 2-.6 3-1 1 .7 2.200 1.200 3.600 1.3.1-1.3.9-2.100 2.200-2.600-1.900-.7-3.700-.1-4.800 1.200 0-1.3.4-2.700 1.400-3.8l-1.3-.7c-.9 1.3-1.200 2.900-1.100 4.600z" fill="#38b349"/>',
+      rotten: '<path d="M12 3l1.600 4.200L17.500 5l-.6 4.300 4.600.3-3.4 3 3.200 3.200-4.500.2.4 4.500-3.700-2.500L11.3 22l-1.700-4-4.100 1.900.8-4.400-4.300-.8 3.500-2.800L2.700 8.3l4.500.4L7.500 4l3.4 3z" fill="#5fbf3a"/>',
+      liked: '<path d="M5 10h14l-1.900 11.500H6.900z" fill="#e8372c"/><path d="M8.700 10h2.200l.4 11.500H9.500zM13.100 10h2.200l-.8 11.500h-1.800z" fill="#fff"/><circle cx="7.300" cy="8" r="2.700" fill="#ffd766"/><circle cx="12" cy="6" r="3.200" fill="#ffe08a"/><circle cx="16.700" cy="8" r="2.700" fill="#ffd766"/>',
+      disliked: '<g transform="rotate(62 12 13)"><path d="M5 10h14l-1.900 11.500H6.900z" fill="#4c9a3c"/><path d="M8.700 10h2.200l.4 11.500H9.500zM13.100 10h2.200l-.8 11.500h-1.800z" fill="#fff"/></g><circle cx="5" cy="20" r="2" fill="#ffe08a"/><circle cx="3.600" cy="15.500" r="1.700" fill="#ffd766"/>' };
+    async function askScores(key, title, kind) {
+      if (rtBusy.has(key)) return;
+      rtBusy.add(key);
+      let r = null;
+      try {
+        const hass = window.top.document.querySelector('home-assistant')?.hass;
+        if (hass?.services && !hass.services.script?.astrion_rt_scores) { setTimeout(() => rtBusy.delete(key), 60000); return; }
+        const out = await hass.callService('script', 'astrion_rt_scores', { title, kind }, undefined, false, true);
+        r = out?.response;
+      } catch (e) {}
+      if (!r) { setTimeout(() => rtBusy.delete(key), 60000); return; }
+      const score = v => typeof v === 'number' && v >= 0 && v <= 100 ? v : null;
+      const c = score(r.critics), a = score(r.audience);
+      try {
+        const all = JSON.parse(localStorage.getItem('astrion_rt') || '{}');
+        all[key] = { c, a, t: Date.now() };
+        const keep = Object.entries(all).sort((x, y) => y[1].t - x[1].t).slice(0, 80);
+        localStorage.setItem('astrion_rt', JSON.stringify(Object.fromEntries(keep)));
+      } catch (e) {}
+      rtBusy.delete(key);
+      apply();
+    }
+    let rtSeen = '', rtSince = 0;
+    function showScores(doc, tile, npt, npa, npb, appLogos) {
+      const title = (npt?.querySelector('img') ? '' : npt?.textContent.trim()) || '';
+      const app = npt?.dataset.app && npt.querySelector('img') ? '' : (npb?.dataset.app || npb?.textContent.trim() || '');
+      const kind = /^S\d+/i.test(npa?.textContent.trim() || '') ? 'show' : '';
+      const usable = title && title.length < 120 && !rtSkip.test(app) && !rtSkip.test(title) && !appLogos[title.toLowerCase()] && !/^(netflix|hbo max|max|hulu|disney\+|prime video|apple tv|paramount\+|peacock|plex|vidhub)$/i.test(title) && !/^(nothing playing|not playing|idle|off|unavailable)$/i.test(title);
+      const key = usable ? kind + ':' + title.toLowerCase() : '';
+      let hit = null;
+      if (key) {
+        try { hit = JSON.parse(localStorage.getItem('astrion_rt') || '{}')[key] || null; } catch (e) {}
+        // Scores are looked up again after 2 days; a title without any is tried again after 6 hours.
+        const old = hit && Date.now() - hit.t > (hit.c == null && hit.a == null ? 6 : 48) * 3600000;
+        if (!hit || old) {
+          // Wait until the title has stayed put, so passing titles are not looked up.
+          if (rtSeen !== key) { rtSeen = key; rtSince = Date.now(); } else if (Date.now() - rtSince > 1500) askScores(key, title, kind);
+        }
+      }
+      let box = tile.querySelector('.np-rt');
+      const sig = hit && (hit.c != null || hit.a != null) ? hit.c + '/' + hit.a : '';
+      if (!sig) { box?.remove(); return; }
+      if (!box) { box = doc.createElement('div'); box.className = 'np-rt'; tile.appendChild(box); }
+      box.classList.toggle('np-rt-pick', !!tile.querySelector('.np-pick'));
+      if (box.dataset.sig === sig) return;
+      box.dataset.sig = sig;
+      const one = (v, icon, label) => v == null ? '' : '<span role="img" aria-label="' + label + ' ' + v + ' percent"><svg viewBox="0 0 24 24" aria-hidden="true">' + rtIcons[icon] + '</svg>' + v + '%</span>';
+      box.innerHTML = one(hit.c, hit.c >= 60 ? 'fresh' : 'rotten', 'Rotten Tomatoes critics') + one(hit.a, hit.a >= 60 ? 'liked' : 'disliked', 'Rotten Tomatoes audience');
+    }
     function apply() {
       const doc = document.getElementById('engine')?.contentDocument;
       if (!doc?.body) return;
@@ -1618,6 +1682,11 @@
           '.np-logo[alt="Disney+"] { height: 30px; margin: -5px 0 -3px; }' +
           '.np-logo[alt="Paramount+"] { height: 24px; max-width: 130px; margin: 4px 0 0; }' +
           '.np-logo-on { color: transparent !important; text-shadow: none !important; overflow: visible !important; }' +
+          '.np-rt { position: absolute; right: 10px; top: 8px; z-index: 3; display: flex; gap: 10px; align-items: center; pointer-events: none;' +
+          ' font: 700 14px/1 system-ui, sans-serif; color: #fff; text-shadow: 0 1px 3px rgba(0,0,0,.95), 0 0 8px rgba(0,0,0,.8); }' +
+          '.np-rt span { display: inline-flex; gap: 4px; align-items: center; }' +
+          '.np-rt svg { width: 18px; height: 18px; filter: drop-shadow(0 1px 2px rgba(0,0,0,.8)); }' +
+          '.np-rt-pick { right: 48px; top: 14px; }' +
           '.np-badges { position: absolute; right: 10px; bottom: 8px; z-index: 2; display: flex; gap: 12px; align-items: center; }' +
           '.np-cover { position: absolute; right: 16px; top: 50%; transform: translateY(-50%); width: 64px; height: 64px; object-fit: cover; border-radius: 4px; box-shadow: 0 4px 14px rgba(0,0,0,.65); z-index: 1; pointer-events: none; }' +
           '.np-shade { position: absolute; inset: 0; background: linear-gradient(to right, rgba(0,0,0,.7), rgba(0,0,0,.25) 60%, rgba(0,0,0,.1)); z-index: 0; pointer-events: none; }' +
@@ -1697,6 +1766,8 @@
           pickBtn.addEventListener('click', ev => { ev.stopPropagation(); ev.preventDefault(); openNetflixPicker(doc, tile); }, true);
           tile.appendChild(pickBtn);
         } else if (!isNetflix && pickBtn) { pickBtn.remove(); tile.querySelector('.np-picklist')?.remove(); }
+        // Rotten Tomatoes scores: critics and audience, along the top of the card.
+        showScores(doc, tile, npt, npa, npb, appLogos);
         // Audio + video format badges, small, bottom-right of the card.
         let box = tile.querySelector('.np-badges');
         if (!box) { box = doc.createElement('div'); box.className = 'np-badges'; tile.appendChild(box); }

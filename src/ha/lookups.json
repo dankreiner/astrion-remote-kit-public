@@ -64,5 +64,24 @@
    "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0 Safari/537.36",
    "Accept-Language": "en-US,en;q=0.9"
   }
+ },
+ "astrion_rt_title": {
+  "url": "https://apis.justwatch.com/graphql",
+  "method": "post",
+  "timeout": 10,
+  "content_type": "application/json",
+  "headers": {
+   "User-Agent": "Mozilla/5.0"
+  },
+  "payload": "{\"query\":\"query($q:String!){popularTitles(country:US,first:8,filter:{searchQuery:$q}){edges{node{objectType content(country:US,language:\\\"en\\\"){title originalReleaseYear scoring{tomatoMeter certifiedFresh}}}}}}\",\"variables\":{\"q\":{{ q | tojson }}}}"
+ },
+ "astrion_rt_page": {
+  "url": "https://www.rottentomatoes.com/{{ path }}",
+  "method": "get",
+  "timeout": 10,
+  "headers": {
+   "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0 Safari/537.36",
+   "Accept-Language": "en-US,en;q=0.9"
+  }
  }
 }
