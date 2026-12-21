@@ -2,7 +2,7 @@
  "alias": "Astrion Rotten Tomatoes scores",
  "description": "Returns the Rotten Tomatoes critics and audience scores for a title. Used by the remote page. Blank when the title or year does not match.",
  "mode": "parallel",
- "max": 4,
+ "max": 10,
  "fields": {
   "title": {
    "name": "Title",
@@ -13,6 +13,12 @@
   },
   "kind": {
    "name": "Kind (show, movie or blank)",
+   "selector": {
+    "text": {}
+   }
+  },
+  "year": {
+   "name": "Release year, if known",
    "selector": {
     "text": {}
    }
@@ -29,7 +35,7 @@
   },
   {
    "variables": {
-    "pick": "{% set q = title | lower | regex_replace('[^a-z0-9]', '') %}{% set want = kind | default('') | upper %}{% set ns = namespace(o={}) %}{% if jw is defined and jw.status == 200 and jw.content is mapping %}{% for e in ((jw.content.data or {}).popularTitles or {}).edges | default([]) %}{% set n = e.node %}{% if not ns.o and n.objectType in ['SHOW', 'MOVIE'] and want in ['', n.objectType] and n.content.title | lower | regex_replace('[^a-z0-9]', '') == q and n.content.originalReleaseYear %}{% set ns.o = {'type': 'tv' if n.objectType == 'SHOW' else 'm', 'year': n.content.originalReleaseYear | int, 'critics': n.content.scoring.tomatoMeter, 'certified': n.content.scoring.certifiedFresh == true} %}{% endif %}{% endfor %}{% endif %}{{ ns.o }}"
+    "pick": "{% set q = title | lower | regex_replace('[^a-z0-9]', '') %}{% set want = kind | default('') | upper %}{% set yr = year | default(0) | int(0) %}{% set ns = namespace(o={}) %}{% if jw is defined and jw.status == 200 and jw.content is mapping %}{% for e in ((jw.content.data or {}).popularTitles or {}).edges | default([]) %}{% set n = e.node %}{% if not ns.o and n.objectType in ['SHOW', 'MOVIE'] and want in ['', n.objectType] and n.content.title | lower | regex_replace('[^a-z0-9]', '') == q and n.content.originalReleaseYear and (not yr or (n.content.originalReleaseYear | int - yr) | abs <= 1) %}{% set ns.o = {'type': 'tv' if n.objectType == 'SHOW' else 'm', 'year': n.content.originalReleaseYear | int, 'critics': n.content.scoring.tomatoMeter, 'certified': n.content.scoring.certifiedFresh == true} %}{% endif %}{% endfor %}{% endif %}{{ ns.o }}"
    }
   },
   {

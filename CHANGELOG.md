@@ -4,6 +4,8 @@
 
 - Clearer Rotten Tomatoes icons on Now Playing, with separate ones for good and bad scores, named Tomatometer (critics) and Popcornmeter (audience).
 - The scores no longer cover a long Now Playing label.
+- Certified Fresh and Verified Hot are marked by name.
+- The same scores on the recently watched posters.
 
 ## 1.2.0 (December 20, 2026)
 
