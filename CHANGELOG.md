@@ -1,5 +1,10 @@
 # Changes
 
+## 1.2.1 (December 20, 2026)
+
+- Clearer Rotten Tomatoes icons on Now Playing, with separate ones for good and bad scores, named Tomatometer (critics) and Popcornmeter (audience).
+- The scores no longer cover a long Now Playing label.
+
 ## 1.2.0 (December 20, 2026)
 
 - Rotten Tomatoes scores, critics and audience, along the top of Now Playing for shows and movies. Nothing shows when the title or year does not match.
