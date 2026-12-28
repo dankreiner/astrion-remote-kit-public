@@ -1297,6 +1297,35 @@
     return r.text();
   }
   const configText = readConfig();
+  // A remote left open would keep its old layout after an update. When the settings or this page change on
+  // Home Assistant, load again once nobody has touched the remote for a moment.
+  (function followUpdates() {
+    const files = ['config.json', 'astrion.html', 'astrion-devices.js'];
+    let first = null, last = null, touched = Date.now(), busy = false;
+    const touch = () => { touched = Date.now(); };
+    const listen = target => { for (const type of ['pointerdown', 'pointermove', 'keydown']) target.addEventListener(type, touch, { capture: true, passive: true }); };
+    listen(document);
+    document.getElementById('engine')?.addEventListener('load', event => { try { listen(event.target.contentDocument); } catch (e) {} });
+    async function look() {
+      if (document.hidden || busy) return;
+      busy = true;
+      try {
+        const tags = [];
+        for (const file of files) {
+          const r = await fetch(file, { method: 'HEAD', cache: 'no-store' });
+          const tag = r.ok && r.headers.get('etag');
+          if (!tag) return; // no answer, or files being replaced: look again later
+          tags.push(tag);
+        }
+        const now = tags.join();
+        // The same new files twice in a row, so an install in progress has finished.
+        if (first && now !== first && now === last && Date.now() - touched > 10000) return location.reload();
+        first ??= now; last = now;
+      } catch (e) {} finally { busy = false; }
+    }
+    look(); setInterval(look, 30000);
+    document.addEventListener('visibilitychange', look);
+  })();
   configText.then(() => mark('config'), () => {});
   configText.catch(() => {});
   // Sign in with Home Assistant's own session. The engine keeps its token per

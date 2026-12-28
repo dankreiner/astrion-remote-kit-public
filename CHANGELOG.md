@@ -4,6 +4,8 @@
 
 - Fixed: Dolby Vision was not noticed on the Google TV Streamer and other TVs with the same kind of chip.
 - New: Now Playing can show the sound format, such as Dolby Atmos, when the TV plays through a Sonos home theater speaker. The wizard offers it when it finds one.
+- Fixed: titles that start with "The" could miss their Rotten Tomatoes audience score.
+- A remote that is left open now loads updates by itself within a minute or two. The first time, close and reopen it once.
 
 ## 1.2.3 (December 27, 2026)
 

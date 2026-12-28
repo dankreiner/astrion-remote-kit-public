@@ -252,7 +252,7 @@ $('install').onclick = async () => {
       from += p.log.length; $('log').scrollTop = 1e9;
       if (p.done) {
         $('done').hidden = false;
-        $('done').innerHTML = p.ok ? `<b class="ok">Installed.</b> <a target="_blank" href="${esc(p.dashboard)}">Open the Astrion Remote</a>. You can delete the access token in Home Assistant now.`
+        $('done').innerHTML = p.ok ? `<b class="ok">Installed.</b> <a target="_blank" href="${esc(p.dashboard)}">Open the Astrion Remote</a>. If the remote was already open on a phone or tablet, close it and open it again. You can delete the access token in Home Assistant now.`
           : '<b class="bad">Stopped.</b> Read the last line above. Fix it and press Install again; it is safe to repeat.';
         $('install').disabled = false; $('quit').hidden = false;
         break;
