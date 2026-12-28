@@ -1,5 +1,9 @@
 # Changes
 
+## 1.2.5 (December 28, 2026)
+
+- When Rotten Tomatoes has a page for a title but no score yet, the remote shows "--" in place of the score, as Rotten Tomatoes does.
+
 ## 1.2.4 (December 28, 2026)
 
 - Fixed: Dolby Vision was not noticed on the Google TV Streamer and other TVs with the same kind of chip.

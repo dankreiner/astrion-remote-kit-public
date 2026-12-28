@@ -1653,7 +1653,7 @@
       const c = score(r.critics), a = score(r.audience);
       try {
         const all = JSON.parse(localStorage.getItem('astrion_rt2') || '{}');
-        all[key] = { c, a, f: r.certified === true, h: r.hot === true, t: Date.now() };
+        all[key] = { c, a, f: r.certified === true, h: r.hot === true, p: r.page === true, t: Date.now() };
         const keep = Object.entries(all).sort((x, y) => y[1].t - x[1].t).slice(0, 1500);
         localStorage.setItem('astrion_rt2', JSON.stringify(Object.fromEntries(keep)));
       } catch (e) {}
@@ -1664,15 +1664,17 @@
       let hit = null;
       try { hit = JSON.parse(localStorage.getItem('astrion_rt2') || '{}')[key] || null; } catch (e) {}
       // Scores are looked up again after 2 days; a title without any is tried again after 6 hours.
-      return { hit, old: !hit || Date.now() - hit.t > (hit.c == null && hit.a == null ? 6 : 48) * 3600000 };
+      return { hit, old: !hit || hit.p === undefined || Date.now() - hit.t > (hit.c == null && hit.a == null ? 6 : 48) * 3600000 };
     }
-    const rtSig = hit => hit && (hit.c != null || hit.a != null) ? [hit.c, hit.a, hit.f, hit.h].join('/') : '';
+    const rtSig = hit => hit && (hit.c != null || hit.a != null || hit.p) ? [hit.c, hit.a, hit.f, hit.h, hit.p].join('/') : '';
     // Certified Fresh and Verified Hot are named; the plain names show only where there is room.
     function rtHtml(hit, names) {
-      const one = (v, icon, label, name) => v == null ? '' : '<span role="img" aria-label="' + label + ' ' + v + ' percent' + (/^(Cert|Ver)/.test(name) ? ', ' + name : '') + '">' + rtIcon(icon) + '<b>' + v + '%' + (name ? '<i>' + name + '</i>' : '') + '</b></span>';
+      // Rotten Tomatoes has a page but no score yet: a faded icon and "--", as on its own page.
+      const none = (icon, label, name) => '<span role="img" aria-label="' + label + ', no score yet">' + rtIcon(icon).replace(/^<(img|svg) /, '<$1 style="filter:grayscale(1);opacity:.7" ') + '<b>--' + (name ? '<i>' + name + '</i>' : '') + '</b></span>';
+      const one = (v, icon, label, name) => v == null ? (hit.p ? none(icon, label, name) : '') : '<span role="img" aria-label="' + label + ' ' + v + ' percent' + (/^(Cert|Ver)/.test(name) ? ', ' + name : '') + '">' + rtIcon(icon) + '<b>' + v + '%' + (name ? '<i>' + name + '</i>' : '') + '</b></span>';
       const fresh = hit.c >= 60 && hit.f, hot = hit.a >= 60 && hit.h;
-      return one(hit.c, 'critics-' + (hit.c < 60 ? 'negative' : fresh ? 'certified' : 'positive'), 'Rotten Tomatoes critics', fresh ? 'Certified Fresh' : names ? 'Tomatometer' : '') +
-        one(hit.a, 'audience-' + (hit.a < 60 ? 'negative' : hot ? 'certified' : 'positive'), 'Rotten Tomatoes audience', hot ? 'Verified Hot' : names ? 'Popcornmeter' : '');
+      return one(hit.c, 'critics-' + (hit.c == null ? 'positive' : hit.c < 60 ? 'negative' : fresh ? 'certified' : 'positive'), 'Rotten Tomatoes critics', fresh ? 'Certified Fresh' : names ? 'Tomatometer' : '') +
+        one(hit.a, 'audience-' + (hit.a == null ? 'positive' : hit.a < 60 ? 'negative' : hot ? 'certified' : 'positive'), 'Rotten Tomatoes audience', hot ? 'Verified Hot' : names ? 'Popcornmeter' : '');
     }
     // Recently watched posters: the same scores along the top, looked up only for posters on screen.
     function recentScores(doc) {
