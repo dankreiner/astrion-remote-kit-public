@@ -52,6 +52,7 @@ for (const tv of tvs) {
   entity('volume', 'media_player', false);
   entity('plex', 'media_player', false);
   entity('vidhub', 'media_player', false);
+  entity('audioFormat', 'sensor', false);
   if ((tv.plex || tv.vidhub) && !(tv.type === 'android_tv' && tv.adb)) notes.push(`${tv.name}: "plex" and "vidhub" are only used on an android_tv with an "adb" entity.`);
   if (tv.appleTvApp && !/^[a-zA-Z0-9_.]+$/.test(tv.appleTvApp)) problems.push(`${who}: "appleTvApp" is not an app id.`);
   if (tv.type === 'android_tv' && !tv.adb) notes.push(`${tv.name} has no "adb" entity, so it gets a plain Now Playing tile without season, episode or looked-up pictures.`);
@@ -72,7 +73,7 @@ if (problems.length) fail(problems);
 const src = name => readFileSync(join(here, 'src', name), 'utf8');
 const fill = (name, tv) => {
   let text = src('ha/' + name);
-  for (const [token, value] of Object.entries({ KEY: tv.key, NAME: tv.name, REMOTE: tv.remote, PLAYER: tv.player, ADB: tv.adb,
+  for (const [token, value] of Object.entries({ KEY: tv.key, NAME: tv.name, REMOTE: tv.remote, PLAYER: tv.player, ADB: tv.adb, AUDIO: tv.audioFormat,
     ATVAPP: tv.appleTvApp || 'com.apple.atve.androidtv.appletv' })) if (value) text = text.split('@@' + token + '@@').join(value);
   return JSON.parse(text);
 };
@@ -131,6 +132,11 @@ if (features.nowPlaying && appleTvs.length) {
     .split('"@@APPLE_LIST@@"').join(JSON.stringify(appleTvs.map(tv => ({ tv: tv.key, p: tv.player }))))));
   for (const tv of appleTvs) pkg.template.push(...fill('apple-tv-sensors.json', tv));
 }
+for (const tv of tvs) if (tv.audioFormat && features.nowPlaying && (tv.adb || tv.type === 'apple_tv')) {
+  const auto = fill('audio-format.json', tv);
+  if (tv.type === 'android_tv') auto.triggers.push({ trigger: 'state', entity_id: `sensor.astrion_${tv.key}_video_format` });
+  pkg.automation.push(auto);
+}
 if (features.compress) {
   pkg.shell_command = { astrion_compress: 'python3 /config/astrion_compress.py' };
   pkg.automation.push({ id: 'astrion_compress', alias: 'Astrion - faster loading', description: 'Keeps compressed copies of the remote\'s files up to date.',
@@ -173,6 +179,7 @@ function screenFor(tv) {
     : [tile('previous', 'Previous', 'skip_previous', send('MEDIA_PREVIOUS')), tile('next', 'Next', 'skip_next', send('MEDIA_NEXT')),
       tile('quick_settings', 'Quick settings', 'tune', send('HOME', { hold_secs: 1 })), tile('info', 'Info', 'info', send('INFO'))];
   if (scripted && features.nowPlaying) more.push({ id: 'video_format', type: 'device', entity: `sensor.astrion_${id}_video_format`, tap: 'none', label: 'Video format', icon: 'material:hdr_on', span: 2 });
+  if (rich && tv.audioFormat) more.push({ id: 'audio_format', type: 'device', entity: tv.audioFormat, tap: 'none', label: 'Audio format', icon: 'material:surround_sound', span: 2 });
   return { type: 'controller', class: 'activity', view_kind: 'controller', parent: 'astrion_tvs', grid: { columns: 2, max_width: 680 }, name: tv.name,
     context: { media_player: rich ? `sensor.astrion_${id}_now_playing` : tv.player, dpad: tv.remote, power: tv.player, volume, volume_level: volume, dpad_commands: c },
     dpad_passthrough: tv.remote,

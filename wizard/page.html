@@ -161,6 +161,8 @@ async function fileEditor(btn) {
 }
 
 const opt = (list, val, none) => (none ? `<option value="">${none}</option>` : '') + list.map(o => `<option value="${esc(o.id)}"${o.id === val ? ' selected' : ''}>${esc(o.name)} (${esc(o.id)})</option>`).join('');
+// A Sonos home theater speaker's sound format sensor has the speaker's own name in it.
+const soundFor = volume => (volume && found.sounds?.find(s => s.id === 'sensor.' + volume.split('.')[1] + '_audio_input_format')?.id) || '';
 function savedTv(t) { return saved?.tvs?.find(s => s.remote === t.remote); }
 function showTvs() {
   if (!found.tvs.length) return;
@@ -171,6 +173,7 @@ function showTvs() {
       <h3><input type="checkbox" class="inc"${inc ? ' checked' : ''}> ${esc(t.name)} <span class="tag">${android ? 'Google TV / Android TV' : 'Apple TV'} · ${esc(t.model)}</span></h3>
       <div class="row"><div><label>Name on the remote</label><input type="text" class="name" value="${esc(s.name || t.name)}"></div>
       <div><label>Sound comes through</label><select class="volume">${opt(found.players.filter(p => p.id !== t.player), s.volume, 'The TV itself')}</select></div></div>
+      ${found.sounds?.length ? `<div class="row"><div><label>Dolby and surround badge from</label><select class="sound">${opt(found.sounds, s.audioFormat ?? soundFor(s.volume), 'none')}</select></div></div>` : ''}
       ${android ? `<div class="row"><div><label>Debugging (Android Debug Bridge)</label><select class="adb">${opt(found.adbs, adb, 'none')}</select></div>
       <div><label>Plex on this TV (optional)</label><select class="plex">${opt(found.plex, s.plex, 'none')}</select></div></div>` : ''}
     </div>`;
@@ -179,6 +182,7 @@ function showTvs() {
     el.querySelector('.inc').onchange = e => { el.classList.toggle('off', !e.target.checked); fillStart(); showWatch(); };
     el.querySelector('.name').oninput = () => { fillStart(); showWatch(); };
     el.querySelector('.adb')?.addEventListener('change', showWatch);
+    el.querySelector('.volume').addEventListener('change', e => { const s = el.querySelector('.sound'); if (s) s.value = soundFor(e.target.value); });
   }
   fillStart();
 }
@@ -186,7 +190,7 @@ function tvAnswers() {
   return [...document.querySelectorAll('.tv')].map(el => {
     const t = found.tvs[el.dataset.i], s = savedTv(t) || {};
     return { ...t, include: el.querySelector('.inc').checked, name: el.querySelector('.name').value.trim() || t.name, key: s.key || t.key,
-      volume: el.querySelector('.volume').value, adb: el.querySelector('.adb')?.value || '', plex: el.querySelector('.plex')?.value || '',
+      volume: el.querySelector('.volume').value, audioFormat: el.querySelector('.sound')?.value || '', adb: el.querySelector('.adb')?.value || '', plex: el.querySelector('.plex')?.value || '',
       vidhub: s.vidhub || '', appleTvApp: s.appleTvApp || '', watchNextInstalled: !!s.watchNextInstalled,
       watchNext: !!document.querySelector(`.wn[data-r="${CSS.escape(t.remote)}"]`)?.checked };
   });

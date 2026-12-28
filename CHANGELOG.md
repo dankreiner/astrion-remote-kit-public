@@ -1,5 +1,10 @@
 # Changes
 
+## 1.2.4 (December 28, 2026)
+
+- Fixed: Dolby Vision was not noticed on the Google TV Streamer and other TVs with the same kind of chip.
+- New: Now Playing can show the sound format, such as Dolby Atmos, when the TV plays through a Sonos home theater speaker. The wizard offers it when it finds one.
+
 ## 1.2.3 (December 27, 2026)
 
 - Screen titles no longer start with "New Room".

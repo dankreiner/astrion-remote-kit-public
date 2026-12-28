@@ -138,7 +138,7 @@ async function discover(ha) {
     let key = slug(nm); while (keys.has(key)) key += '_2'; keys.add(key);
     return { key, name: nm, type, remote: d.remote, player: d.media_player, adb, model: (d.device.manufacturer || '') + ' ' + (d.device.model || '') };
   });
-  return { tvs, adbs: adbs.map(({ id, name }) => ({ id, name })), plex, players, scripts: states.filter(s => /^(script|scene)\./.test(s.entity_id)).map(s => ({ id: s.entity_id, name: name(s.entity_id) })) };
+  return { tvs, adbs: adbs.map(({ id, name }) => ({ id, name })), plex, players, sounds: states.filter(s => /^sensor\..+_audio_input_format$/.test(s.entity_id)).map(s => ({ id: s.entity_id, name: name(s.entity_id) })), scripts: states.filter(s => /^(script|scene)\./.test(s.entity_id)).map(s => ({ id: s.entity_id, name: name(s.entity_id) })) };
 }
 
 async function checks(ha) {
@@ -185,7 +185,7 @@ async function install(job, a, cookies, state) {
   const tvs = a.tvs.filter(t => t.include);
   if (!tvs.length) throw new Error('Pick at least one TV.');
   // A TV renamed in Home Assistant since this page opened would leave the remote pointing at nothing.
-  for (const t of tvs) for (const id of [t.remote, t.player, t.type === 'android_tv' ? t.adb : ''].filter(Boolean)) {
+  for (const t of tvs) for (const id of [t.remote, t.player, t.type === 'android_tv' ? t.adb : '', t.audioFormat].filter(Boolean)) {
     if ((await ha.rest('/api/states/' + id)).status === 404) throw new Error(`${t.name}: Home Assistant no longer has ${id}. It may have been renamed. Nothing was changed. Close the wizard, open it again and pick the TV's new name.`);
   }
   const secrets0 = (await files.read('secrets.yaml')) ?? '';
@@ -194,7 +194,7 @@ async function install(job, a, cookies, state) {
   for (const s of Object.keys(SECRET_NAMES)) services[s] = !!(a.services?.[s] && (cookies?.[s] || have[s]));
   const cfg = {
     tvs: tvs.map(t => Object.fromEntries(Object.entries({ key: t.key, name: t.name, type: t.type, remote: t.remote, player: t.player,
-      adb: t.type === 'android_tv' ? t.adb : '', volume: t.volume, appleTvApp: t.type === 'android_tv' ? (t.appleTvApp || (/sony/i.test(t.model || '') ? 'com.apple.atve.sony.appletv' : 'com.apple.atve.androidtv.appletv')) : '',
+      adb: t.type === 'android_tv' ? t.adb : '', volume: t.volume, audioFormat: t.audioFormat, appleTvApp: t.type === 'android_tv' ? (t.appleTvApp || (/sony/i.test(t.model || '') ? 'com.apple.atve.sony.appletv' : 'com.apple.atve.androidtv.appletv')) : '',
       plex: t.type === 'android_tv' && t.adb ? t.plex : '', vidhub: t.type === 'android_tv' && t.adb ? t.vidhub : '' }).filter(([, v]) => v))),
     start: tvs.some(t => t.key === a.start) ? a.start : tvs[0].key,
     features: { nowPlaying: !!a.features?.nowPlaying, compress: true, liveGuide: !!a.features?.liveGuide, watchNext: false },

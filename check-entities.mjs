@@ -11,7 +11,7 @@ const res = await fetch(HA_URL.replace(/\/$/, '') + '/api/states', { headers: { 
 if (!res.ok) { console.error('Home Assistant answered', res.status); process.exit(1); }
 const states = new Map((await res.json()).map(s => [s.entity_id, s]));
 let bad = 0;
-for (const tv of cfg.tvs) for (const field of ['remote', 'player', 'adb', 'volume']) {
+for (const tv of cfg.tvs) for (const field of ['remote', 'player', 'adb', 'volume', 'audioFormat']) {
   if (!tv[field]) continue;
   const s = states.get(tv[field]);
   if (!s) bad++;

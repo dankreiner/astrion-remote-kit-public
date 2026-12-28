@@ -1,0 +1,46 @@
+{
+ "id": "astrion_@@KEY@@_audio_format",
+ "alias": "Astrion - @@NAME@@ sound format",
+ "description": "Asks the speaker for its sound format when a title starts, so the badge on the remote is quick. Home Assistant checks it only every 30 seconds.",
+ "triggers": [
+  {
+   "trigger": "state",
+   "entity_id": "sensor.astrion_@@KEY@@_now_playing",
+   "to": "playing"
+  },
+  {
+   "trigger": "state",
+   "entity_id": "sensor.astrion_@@KEY@@_now_playing",
+   "attribute": "raw_title"
+  }
+ ],
+ "conditions": [
+  {
+   "condition": "state",
+   "entity_id": "sensor.astrion_@@KEY@@_now_playing",
+   "state": "playing"
+  }
+ ],
+ "actions": [
+  {
+   "repeat": {
+    "count": 10,
+    "sequence": [
+     {
+      "action": "homeassistant.update_entity",
+      "data": {
+       "entity_id": [
+        "@@AUDIO@@"
+       ]
+      },
+      "continue_on_error": true
+     },
+     {
+      "delay": "00:00:04"
+     }
+    ]
+   }
+  }
+ ],
+ "mode": "restart"
+}
