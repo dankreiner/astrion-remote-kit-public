@@ -1,5 +1,9 @@
 # Changes
 
+## 1.2.2 (December 27, 2026)
+
+- Fixed: Home Assistant said "Astrion Rotten Tomatoes scores" had errors ("Only one type can be specified") and turned the script off, so no scores appeared.
+
 ## 1.2.1 (December 20, 2026)
 
 - Clearer Rotten Tomatoes icons on Now Playing, with separate ones for good and bad scores, named Tomatometer (critics) and Popcornmeter (audience).

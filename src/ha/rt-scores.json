@@ -8,19 +8,25 @@
    "name": "Title",
    "required": true,
    "selector": {
-    "text": {}
+    "text": {
+     "multiline": false
+    }
    }
   },
   "kind": {
    "name": "Kind (show, movie or blank)",
    "selector": {
-    "text": {}
+    "text": {
+     "multiline": false
+    }
    }
   },
   "year": {
    "name": "Release year, if known",
    "selector": {
-    "text": {}
+    "text": {
+     "multiline": false
+    }
    }
   }
  },
