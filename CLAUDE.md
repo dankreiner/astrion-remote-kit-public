@@ -73,7 +73,7 @@ Copy `kit.config.example.json` to `kit.config.json`. For each TV:
 - `remote`: the `remote.` entity from Android TV Remote or Apple TV.
 - `player`: the `media_player.` entity from that **same** integration.
 - `adb`: the `media_player.` entity from Android Debug Bridge. Android only; leave the line out if there is none.
-- `volume`: whatever changes the sound. Leave it out to use the TV itself.
+- `volume`: whatever changes the sound. Leave it out to use the TV itself. Many streaming boxes never report a volume level, and then the volume bar stays empty, so set the soundbar, speaker or receiver here. `check-entities.mjs` points this out.
 - `audioFormat`: optional. The `sensor.…_audio_input_format` of a Sonos home theater speaker. It adds the sound format (Dolby Atmos, Digital Plus and so on) to Now Playing. On Android it needs `adb`.
 - `appleTvApp`: Android only. Keep the example value, except on Sony sets, which usually use `com.apple.atve.sony.appletv`.
 

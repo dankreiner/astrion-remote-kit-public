@@ -1652,17 +1652,17 @@
       const score = v => typeof v === 'number' && v >= 0 && v <= 100 ? v : null;
       const c = score(r.critics), a = score(r.audience);
       try {
-        const all = JSON.parse(localStorage.getItem('astrion_rt2') || '{}');
+        const all = JSON.parse(localStorage.getItem('astrion_rt3') || '{}');
         all[key] = { c, a, f: r.certified === true, h: r.hot === true, p: r.page === true, t: Date.now() };
         const keep = Object.entries(all).sort((x, y) => y[1].t - x[1].t).slice(0, 1500);
-        localStorage.setItem('astrion_rt2', JSON.stringify(Object.fromEntries(keep)));
+        localStorage.setItem('astrion_rt3', JSON.stringify(Object.fromEntries(keep)));
       } catch (e) {}
       rtBusy.delete(key);
       apply();
     }
     function rtRead(key) {
       let hit = null;
-      try { hit = JSON.parse(localStorage.getItem('astrion_rt2') || '{}')[key] || null; } catch (e) {}
+      try { hit = JSON.parse(localStorage.getItem('astrion_rt3') || '{}')[key] || null; } catch (e) {}
       // Scores are looked up again after 2 days; a title without any is tried again after 6 hours.
       return { hit, old: !hit || hit.p === undefined || Date.now() - hit.t > (hit.c == null && hit.a == null ? 6 : 48) * 3600000 };
     }
@@ -1766,6 +1766,7 @@
           '.np-rt-small img, .np-rt-small svg { width: 16px; height: 16px; }' +
           '.np-rt-small img[src*="certified"] { width: 20px; height: 20px; }' +
           '.np-rt-small i { font-size: 6.5px; margin-top: 1px; }' +
+          '.np-res { font: 700 11px/1 system-ui, sans-serif; color: #fff; border: 1.5px solid #fff; border-radius: 4px; padding: 2px 4px; white-space: nowrap; text-shadow: 0 0 3px rgba(0,0,0,.9); }' +
           '.np-badges { position: absolute; right: 10px; bottom: 8px; z-index: 2; display: flex; gap: 12px; align-items: center; }' +
           '.np-cover { position: absolute; right: 16px; top: 50%; transform: translateY(-50%); width: 64px; height: 64px; object-fit: cover; border-radius: 4px; box-shadow: 0 4px 14px rgba(0,0,0,.65); z-index: 1; pointer-events: none; }' +
           '.np-shade { position: absolute; inset: 0; background: linear-gradient(to right, rgba(0,0,0,.7), rgba(0,0,0,.25) 60%, rgba(0,0,0,.1)); z-index: 0; pointer-events: none; }' +
@@ -1870,10 +1871,22 @@
         // Any Dolby audio with Dolby Vision merges the same way: VISION • DIGITAL PLUS, VISION • TRUEHD and so on.
         const iv = wanted.findIndex(w => w[0] === 'dolbyvision'), ia = wanted.findIndex(w => ['atmos', 'ddplus', 'dd', 'truehd'].includes(w[0]));
         if (iv >= 0 && ia >= 0) { wanted[iv] = ['dolbyvision' + wanted[ia][0], wanted[iv][1] + ', ' + wanted[ia][1]]; wanted.splice(ia, 1); }
+        // The picture size being played, first in the row: 4K, 1080p, 720p.
+        const size = doc.querySelector('[id^="tile_video_resolution"]');
+        if (size) {
+          size.classList.add('afmt-moved');
+          const r = (size.querySelector('.sub')?.textContent || '').trim();
+          if (/^(4K|[0-9]+p)$/i.test(r)) wanted.unshift(['res:' + r, r]);
+        }
         const sig = wanted.map(w => w[0]).join(',');
         if (box.dataset.sig !== sig) {
           box.dataset.sig = sig;
           box.replaceChildren(...wanted.map(([k, alt]) => {
+            if (k.startsWith('res:')) {
+              const label = doc.createElement('span');
+              label.className = 'np-res'; label.textContent = alt;
+              return label;
+            }
             const badge = doc.createElement('span');
             badge.className = 'np-afmt np-afmt-text'; badge.textContent = alt;
             return badge;

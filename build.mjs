@@ -98,7 +98,7 @@ for (const tv of adbTvs) {
     }
     main.actions.splice(2, 0, ...blocks);
     pkg.automation.push(main, fill('youtube-picture.json', tv));
-    pkg.template.push(fill('now-playing-sensor.json', tv));
+    pkg.template.push(fill('now-playing-sensor.json', tv), fill('resolution-sensor.json', tv));
   }
   const scripts = fill('scripts.json', tv);
   if (!features.nowPlaying) delete scripts[`astrion_${tv.key}_tap`];
@@ -178,6 +178,7 @@ function screenFor(tv) {
       tile('wake', 'Wake', 'power_settings_new', send('wakeup')), tile('sleep', 'Sleep', 'bedtime', send('suspend'))]
     : [tile('previous', 'Previous', 'skip_previous', send('MEDIA_PREVIOUS')), tile('next', 'Next', 'skip_next', send('MEDIA_NEXT')),
       tile('quick_settings', 'Quick settings', 'tune', send('HOME', { hold_secs: 1 })), tile('info', 'Info', 'info', send('INFO'))];
+  if (scripted && features.nowPlaying) more.push({ id: 'video_resolution', type: 'device', entity: `sensor.astrion_${id}_video_resolution`, tap: 'none', label: 'Resolution', icon: 'material:high_quality', span: 2 });
   if (scripted && features.nowPlaying) more.push({ id: 'video_format', type: 'device', entity: `sensor.astrion_${id}_video_format`, tap: 'none', label: 'Video format', icon: 'material:hdr_on', span: 2 });
   if (rich && tv.audioFormat) more.push({ id: 'audio_format', type: 'device', entity: tv.audioFormat, tap: 'none', label: 'Audio format', icon: 'material:surround_sound', span: 2 });
   return { type: 'controller', class: 'activity', view_kind: 'controller', parent: 'astrion_tvs', grid: { columns: 2, max_width: 680 }, name: tv.name,

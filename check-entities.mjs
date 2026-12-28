@@ -17,4 +17,9 @@ for (const tv of cfg.tvs) for (const field of ['remote', 'player', 'adb', 'volum
   if (!s) bad++;
   console.log(s ? 'ok     ' : 'MISSING', tv.name, field, tv[field], s ? `(${s.state}) ${s.attributes.friendly_name || ''}` : '');
 }
+for (const tv of cfg.tvs) {
+  const s = states.get(tv.volume || tv.player);
+  if (s && !['unavailable', 'unknown'].includes(s.state) && typeof s.attributes.volume_level !== 'number' && (['playing', 'paused', 'buffering', 'on'].includes(s.state) || !((s.attributes.supported_features || 0) & 4)))
+    console.log('NOTE   ', tv.name, `${s.entity_id} doesn't report how loud it is, so the volume bar would stay empty. Set "volume" to the soundbar, speaker or receiver.`);
+}
 process.exitCode = bad ? 1 : 0;

@@ -1,5 +1,13 @@
 # Changes
 
+## 1.2.6 (December 28, 2026)
+
+- Now Playing no longer blanks and reloads itself about twice a minute while the recently watched list refreshes.
+- Now Playing on Google TV and Android TV shows the resolution being played: 4K, 1080p, 720p and so on.
+- HDR10 is noticed on the Google TV Streamer.
+- The setup wizard warns when a TV can't report its volume, which would leave the volume bar empty, and asks for the speaker.
+- Shows the remote lists under a short name (such as "Harry Potter") find their Rotten Tomatoes scores by the full name while they play.
+
 ## 1.2.5 (December 28, 2026)
 
 - When Rotten Tomatoes has a page for a title but no score yet, the remote shows "--" in place of the score, as Rotten Tomatoes does.

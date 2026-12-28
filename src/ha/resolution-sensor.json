@@ -1,0 +1,21 @@
+{
+ "triggers": [
+  {
+   "trigger": "state",
+   "entity_id": "@@ADB@@",
+   "attribute": "adb_response"
+  },
+  {
+   "trigger": "state",
+   "entity_id": "sensor.astrion_@@KEY@@_now_playing"
+  }
+ ],
+ "sensor": [
+  {
+   "name": "Astrion @@KEY@@ video resolution",
+   "unique_id": "astrion_@@KEY@@_video_resolution",
+   "icon": "mdi:monitor",
+   "state": "{% if states('sensor.astrion_@@KEY@@_now_playing') not in ['playing', 'paused', 'buffering'] %}No video{% else %}{% set r = state_attr('@@ADB@@', 'adb_response') or '' %}{% if 'VIDEO=' not in r %}{{ this.state if this is defined and this.state not in ['unknown', 'unavailable'] else 'No video' }}{% else %}{% set ns = namespace(w=0, h=0) %}{% for b in r | regex_findall('activeBuffer=\\\\[ *([0-9]+)x *([0-9]+):[ 0-9]*,([^\\\\]\\\\n]*)') %}{% if 'RGB' not in b[2] and 'None' not in b[2] and b[0] | int > ns.w %}{% set ns.w = b[0] | int %}{% set ns.h = b[1] | int %}{% endif %}{% endfor %}{{ 'No video' if ns.w == 0 else '4K' if ns.w >= 3000 else '1440p' if ns.w >= 2300 else '1080p' if ns.w >= 1700 or ns.h >= 1000 else '720p' if ns.w >= 1200 or ns.h >= 700 else '576p' if ns.h >= 560 else '480p' }}{% endif %}{% endif %}"
+  }
+ ]
+}

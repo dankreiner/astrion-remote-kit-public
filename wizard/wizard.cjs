@@ -127,7 +127,9 @@ async function discover(ha) {
   }
   const adbs = ents.filter(e => usable(e) && e.platform === 'androidtv' && e.entity_id.startsWith('media_player.')).map(e => ({ id: e.entity_id, name: name(e.entity_id), model: ((devs[e.device_id]?.manufacturer || '') + ' ' + (devs[e.device_id]?.model || '')).replace(/\s*\(Android TV\)\s*$/i, '').trim().toLowerCase() }));
   const plex = ents.filter(e => usable(e) && e.platform === 'plex' && e.entity_id.startsWith('media_player.')).map(e => ({ id: e.entity_id, name: name(e.entity_id) }));
-  const players = states.filter(s => s.entity_id.startsWith('media_player.')).map(s => ({ id: s.entity_id, name: name(s.entity_id) })).sort((a, b) => a.name.localeCompare(b.name));
+  // mute: it can't show how loud it is, so the remote's volume bar would stay empty.
+  const mute = s => !['unavailable', 'unknown'].includes(s.state) && typeof s.attributes?.volume_level !== 'number' && (['playing', 'paused', 'buffering', 'on'].includes(s.state) || !((s.attributes?.supported_features || 0) & 4));
+  const players = states.filter(s => s.entity_id.startsWith('media_player.')).map(s => ({ id: s.entity_id, name: name(s.entity_id), ...(mute(s) ? { noLevel: true } : {}) })).sort((a, b) => a.name.localeCompare(b.name));
   const used = new Set(), keys = new Set();
   const tvs = Object.values(byDevice).filter(d => d.remote && d.media_player).map(d => {
     const nm = d.device.name_by_user || d.device.name || name(d.media_player);
