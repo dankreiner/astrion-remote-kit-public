@@ -184,6 +184,10 @@ async function install(job, a, cookies, state) {
   // 1. settings for the build
   const tvs = a.tvs.filter(t => t.include);
   if (!tvs.length) throw new Error('Pick at least one TV.');
+  // A TV renamed in Home Assistant since this page opened would leave the remote pointing at nothing.
+  for (const t of tvs) for (const id of [t.remote, t.player, t.type === 'android_tv' ? t.adb : ''].filter(Boolean)) {
+    if ((await ha.rest('/api/states/' + id)).status === 404) throw new Error(`${t.name}: Home Assistant no longer has ${id}. It may have been renamed. Nothing was changed. Close the wizard, open it again and pick the TV's new name.`);
+  }
   const secrets0 = (await files.read('secrets.yaml')) ?? '';
   const have = Object.fromEntries(Object.entries(SECRET_NAMES).map(([s, n]) => [s, new RegExp('^' + n + ':', 'm').test(secrets0)]));
   const services = {};

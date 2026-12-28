@@ -177,12 +177,21 @@
     "continue_on_error": true
    },
    {
+    "action": "rest_command.astrion_justwatch_search",
+    "data": {
+     "q": "{{ show }}"
+    },
+    "response_variable": "jw",
+    "continue_on_error": true
+   },
+   {
     "variables": {
      "ok": "{{ tv is defined and tv.status == 200 and tv.content is mapping }}",
      "ep": "{% set ns = namespace(e=none) %}{% if ok and ep_name %}{% for e in tv.content._embedded.episodes | default([]) %}{% if ns.e is none and (e.name | lower) == (ep_name | lower) and ((season | string) == '' or (e.season | string) == (season | string)) %}{% set ns.e = e %}{% endif %}{% endfor %}{% endif %}{{ (ns.e if ns.e else {}) | tojson }}",
      "num": "{{ ep.number if ep.number is defined else '' }}",
      "bg": "{% set ns = namespace(u='', m='') %}{% if ti is defined and ti.status == 200 and ti.content is iterable and ti.content is not string %}{% for i in ti.content %}{% if i.type == 'background' and i.resolutions.original is defined %}{% if not ns.u %}{% set ns.u = i.resolutions.original.url %}{% endif %}{% if i.main and not ns.m %}{% set ns.m = i.resolutions.original.url %}{% endif %}{% endif %}{% endfor %}{% endif %}{{ ns.m or ns.u }}",
-     "image": "{% set ns = namespace(u='') %}{% if ep.image is defined and ep.image %}{% set ns.u = ep.image.original %}{% elif bg %}{% set ns.u = bg %}{% elif ok and tv.content.image %}{% set ns.u = tv.content.image.original %}{% endif %}{% set q = (show | lower | regex_replace('[^a-z0-9]', ''))[:12] %}{% for r in [it1 if it1 is defined else none, it2 if it2 is defined else none] %}{% if not ns.u and r is mapping and r.status == 200 %}{% set c = r.content if r.content is mapping else (r.content | from_json) %}{% for x in c.results | default([]) %}{% set nm = ((x.collectionName or x.trackName or '') | lower | regex_replace('[^a-z0-9]', '')) %}{% if not ns.u and x.artworkUrl100 is defined and q and q in nm %}{% set ns.u = x.artworkUrl100 | replace('100x100bb', '1200x1200bb') %}{% endif %}{% endfor %}{% endif %}{% endfor %}{{ ns.u }}",
+     "jw_img": "{% set q = (show | lower | regex_replace('[^a-z0-9]', '')) %}{% set ns = namespace(u='', p='') %}{% if jw is defined and jw.status == 200 and jw.content is mapping %}{% for e in ((jw.content.data | default({}, true)).popularTitles | default({}, true)).edges | default([], true) %}{% set c = e.node.content %}{% set nm = (c.title | default('') | lower | regex_replace('[^a-z0-9]', '')) %}{% set bd = (c.backdrops | default([], true) | first | default({})).backdropUrl | default('') %}{% if bd and q %}{% if not ns.u and nm == q %}{% set ns.u = bd %}{% elif not ns.p and q | length >= 12 and nm.startswith(q) %}{% set ns.p = bd %}{% endif %}{% endif %}{% endfor %}{% endif %}{% set u = ns.u or ns.p %}{{ ('https://images.justwatch.com' ~ u | replace('{profile}', 's1440') | replace('{format}', 'jpg')) if u else '' }}",
+     "image": "{% set ns = namespace(u='') %}{% if ep.image is defined and ep.image %}{% set ns.u = ep.image.original %}{% elif bg %}{% set ns.u = bg %}{% elif ok and tv.content.image %}{% set ns.u = tv.content.image.original %}{% endif %}{% set q = (show | lower | regex_replace('[^a-z0-9]', ''))[:12] %}{% for r in [it1 if it1 is defined else none, it2 if it2 is defined else none] %}{% if not ns.u and r is mapping and r.status == 200 %}{% set c = r.content if r.content is mapping else (r.content | from_json) %}{% for x in c.results | default([]) %}{% set nm = ((x.collectionName or x.trackName or '') | lower | regex_replace('[^a-z0-9]', '')) %}{% if not ns.u and x.artworkUrl100 is defined and q and q in nm %}{% set ns.u = x.artworkUrl100 | replace('100x100bb', '1200x1200bb') %}{% endif %}{% endfor %}{% endif %}{% endfor %}{{ ns.u or (jw_img | trim) }}",
      "sn": "{{ ep.season if ep.season is defined else season }}"
     }
    },

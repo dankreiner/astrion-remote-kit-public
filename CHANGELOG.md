@@ -1,5 +1,12 @@
 # Changes
 
+## 1.2.3 (December 27, 2026)
+
+- Screen titles no longer start with "New Room".
+- More Now Playing backgrounds: live shows with a host in the title (such as "SportsCenter With Scott Van Pelt"), and Netflix titles that only had the plain card.
+- Prime Video no longer shows an unrelated picture when it gives no title.
+- The wizard stops with a clear message if a TV was renamed in Home Assistant after the wizard found it.
+
 ## 1.2.2 (December 27, 2026)
 
 - Fixed: Home Assistant said "Astrion Rotten Tomatoes scores" had errors ("Only one type can be specified") and turned the script off, so no scores appeared.

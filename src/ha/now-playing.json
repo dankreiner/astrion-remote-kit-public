@@ -50,7 +50,7 @@
     "raw": "{{ (state_attr('@@ADB@@', 'adb_response') or '').split('VIDEO=')[0] }}",
     "best": "{% set ns = namespace(pkg='', st='idle', d='', score=-1) %} {% for b in raw.split('package=')[1:] %}\n  {% set pkg = (b.split('\\n') | first | trim) %}\n  {% set st = 'playing' if 'state=PLAYING' in b else 'paused' if 'state=PAUSED' in b else 'buffering' if 'state=BUFFERING' in b else 'idle' %}\n  {% set d = (b.split('description=')[1].split('\\n')[0] | trim) if 'description=' in b else '' %}\n  {% set sc = (4 if pkg == fg else 0) + (2 if st == 'playing' else 1 if st != 'idle' else 0) + (1 if 'active=true' in b else 0) %}\n  {% if (d or pkg == fg) and st != 'idle' and (pkg == fg or st == 'playing') and sc > ns.score %}{% set ns.pkg, ns.st, ns.d, ns.score = pkg, st, d, sc %}{% endif %}\n{% endfor %} {{ {'pkg': ns.pkg or fg, 'st': ns.st, 'd': ns.d} | tojson }}",
     "parts": "{% set p = best.d.split(', ') if best.d else [] %}{{ [p[:-2] | join(', '), p[-2], p[-1]] if p | length > 3 and p[-1] == 'null' and best.pkg in ['com.wbd.stream', 'com.disney.disneyplus'] else p }}",
-    "raw_title": "{{ parts[0] if parts and parts[0] != 'null' else '' }}",
+    "raw_title": "{% set t = parts[0] if parts and parts[0] != 'null' else '' %}{{ '' if (t | lower | replace(' ', '')) == 'primevideo' else t }}",
     "raw_series": "{% set s = parts[1] if parts | length > 1 and parts[1] != 'null' else '' %}{{ '' if s is search('^([A-Za-z0-9 ]+\\\\+? ?)?(movies?|films?)$', ignorecase=True) else s }}",
     "app_id": "{{ best.pkg }}",
     "channels": [
@@ -720,6 +720,64 @@
         "subline": "{{ ('S' ~ season ~ ' E' ~ number ~ ' · ' if season != '' and number != '' else '') ~ sub }}",
         "image": "{{ image | trim }}"
        }
+      },
+      {
+       "variables": {
+        "short": "{% set s = show_q | regex_replace('(?i)[ ]+(with|starring|hosted by)[ ]+(?!(the|a|an|my|your) ).*$', '') | trim %}{{ s if s != (show_q | trim) and s | length > 10 and (image | trim == '' or 'astrion%3D%27chan' in image) else '' }}"
+       }
+      },
+      {
+       "if": [
+        {
+         "condition": "template",
+         "value_template": "{{ short != '' }}"
+        }
+       ],
+       "then": [
+        {
+         "action": "rest_command.astrion_justwatch_search",
+         "data": {
+          "q": "{{ short }}"
+         },
+         "response_variable": "jw2",
+         "continue_on_error": true
+        },
+        {
+         "variables": {
+          "image2": "{% set q = (short | lower | regex_replace('[^a-z0-9]', '')) %}{% set ns = namespace(u='') %}{% if jw2 is defined and jw2.status == 200 and jw2.content is mapping %}{% for e in ((jw2.content.data | default({}, true)).popularTitles | default({}, true)).edges | default([], true) %}{% set c = e.node.content %}{% set bd = (c.backdrops | default([], true) | first | default({})).backdropUrl | default('') %}{% if not ns.u and bd and e.node.objectType == 'SHOW' and (c.title | default('') | lower | regex_replace('[^a-z0-9]', '')) == q %}{% set ns.u = bd %}{% endif %}{% endfor %}{% endif %}{{ ('https://images.justwatch.com' ~ ns.u | replace('{profile}', 's1440') | replace('{format}', 'jpg')) if ns.u else '' }}"
+         }
+        },
+        {
+         "if": [
+          {
+           "condition": "template",
+           "value_template": "{{ image2 | trim != '' }}"
+          }
+         ],
+         "then": [
+          {
+           "event": "astrion_@@KEY@@_now_playing",
+           "event_data": {
+            "playback": "{{ playback }}",
+            "app_id": "{{ app_id }}",
+            "app_name": "{{ app_name }}",
+            "app_logo": "{{ app_logo }}",
+            "channel": "{{ channel }}",
+            "video": "{{ video }}",
+            "raw_title": "{{ raw_title }}",
+            "raw_series": "{{ raw_series }}",
+            "title": "{{ raw_title }}",
+            "series": "{{ show_name }}",
+            "season": "{{ season }}",
+            "episode": "{{ number }}",
+            "headline": "{{ show_name }}",
+            "subline": "{{ ('S' ~ season ~ ' E' ~ number ~ ' · ' if season != '' and number != '' else '') ~ sub }}",
+            "image": "{{ image2 | trim }}"
+           }
+          }
+         ]
+        }
+       ]
       }
      ],
      "else": [

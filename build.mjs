@@ -183,6 +183,8 @@ function screenFor(tv) {
 const screens = { astrion_tvs: { name: 'TV Remotes', type: 'hub', class: 'group', view_kind: 'hub', parent: 'home', grid: { columns: 2, max_width: 660 },
   sections: [{ role: 'custom', title: 'Choose a TV', columns: 2, tiles: tvs.map(tv => ({ id: tv.key, type: 'nav', style: 'plain', label: tv.name, target: 'astrion_tv_' + tv.key, icon: 'material:settings_remote' })) }] } };
 for (const tv of tvs) screens['astrion_tv_' + tv.key] = screenFor(tv);
+// Harmonium puts the workspace's room name ("New Room") before a title unless the screen's own room has the same name.
+for (const screen of Object.values(screens)) screen.room_name = screen.name;
 
 // ---- a plain remote picture, drawn here so the kit carries nobody else's artwork ----
 const layout = JSON.parse(src('page/layout.json'));
